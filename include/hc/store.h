@@ -1,12 +1,11 @@
 #ifndef HC_STORE_H
 #define HC_STORE_H
 
-#include "export.h"
-
 #include <stdint.h>
 
 #include "crypto.h"
 #include "db.h"
+#include "export.h"
 
 struct hc_core_s;
 

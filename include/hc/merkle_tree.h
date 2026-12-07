@@ -1,8 +1,6 @@
 #ifndef HC_MERKLE_TREE_H
 #define HC_MERKLE_TREE_H
 
-#include "export.h"
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -11,6 +9,7 @@
 #include "array.h"
 #include "buffer.h"
 #include "crypto.h"
+#include "export.h"
 
 #ifdef __cplusplus
 extern "C" {

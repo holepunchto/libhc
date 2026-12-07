@@ -1,12 +1,11 @@
 #ifndef HC_KEYS_H
 #define HC_KEYS_H
 
-#include "export.h"
-
 #include <stdint.h>
 
 #include "buffer.h"
 #include "crypto.h"
+#include "export.h"
 
 #ifdef __cplusplus
 extern "C" {

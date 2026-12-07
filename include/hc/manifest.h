@@ -1,11 +1,10 @@
 #ifndef HC_MANIFEST_H
 #define HC_MANIFEST_H
 
-#include "export.h"
-
 #include <hc_schema.h>
 
 #include "crypto.h"
+#include "export.h"
 
 #ifdef __cplusplus
 extern "C" {

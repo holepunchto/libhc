@@ -4,9 +4,10 @@
 #include <flattree.h>
 #include <uv.h>
 
-#include "tmp.h"
 #include <hc/core.h>
 #include <hc/db.h>
+
+#include "tmp.h"
 
 #define N 2000
 

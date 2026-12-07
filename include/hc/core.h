@@ -1,13 +1,12 @@
 #ifndef HC_CORE_H
 #define HC_CORE_H
 
-#include "export.h"
-
 #include <stddef.h>
 #include <stdint.h>
 
 #include "crypto.h"
 #include "db.h"
+#include "export.h"
 #include "manifest.h"
 #include "merkle_tree.h"
 

@@ -5,9 +5,10 @@
 #include <rocksdb.h>
 #include <uv.h>
 
-#include "tmp.h"
 #include <hc/db.h>
 #include <hc/keys.h>
+
+#include "tmp.h"
 
 static void
 decode_tree_node(uint8_t *data, size_t len, hc_tree_node_t *out) {

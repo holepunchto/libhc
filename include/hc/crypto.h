@@ -1,11 +1,11 @@
 #ifndef HC_CRYPTO_H
 #define HC_CRYPTO_H
 
-#include "export.h"
-
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include "export.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -3,10 +3,11 @@
 
 #include <uv.h>
 
-#include "tmp.h"
 #include <hc/buffer.h>
 #include <hc/core.h>
 #include <hc/store.h>
+
+#include "tmp.h"
 
 int
 main() {

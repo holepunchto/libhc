@@ -1,11 +1,10 @@
 #ifndef HC_HASHES_H
 #define HC_HASHES_H
 
-#include "export.h"
-
 #include <stdint.h>
 
 #include "crypto.h"
+#include "export.h"
 #include "manifest.h"
 
 #ifdef __cplusplus
