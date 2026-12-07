@@ -1,129 +1,98 @@
 use std::ffi::c_int;
-use std::ops::Range;
-use std::ptr;
+use std::marker::PhantomData;
+use std::ops::Deref;
 
+use crate::bindings::*;
 use crate::{Result, check};
 
-#[repr(C)]
-pub struct State {
-    start: usize,
-    end: usize,
-    buffer: *mut u8,
-}
+type Encoder<T> = unsafe extern "C" fn(*mut compact_state_t, *const T) -> c_int;
+type Decoder<T> = unsafe extern "C" fn(*mut compact_state_t, *mut T) -> c_int;
+type Destructor<T> = unsafe extern "C" fn(*mut T);
 
-pub type TreeNode = crate::crypto::Node;
-
-#[repr(C)]
-pub struct Head {
-    _private: [u8; 0],
-}
-
-#[repr(C)]
-pub struct StoreHead {
-    _private: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Default)]
-pub struct StoreCore {
-    pub core_ptr: u64,
-    pub data_ptr: u64,
-}
-
-unsafe extern "C" {
-    fn hc_tree_node_preencode(state: *mut State, value: *const TreeNode) -> c_int;
-    fn hc_tree_node_encode(state: *mut State, value: *const TreeNode) -> c_int;
-    fn hc_tree_node_decode(state: *mut State, result: *mut TreeNode) -> c_int;
-
-    fn hc_head_preencode(state: *mut State, value: *const Head) -> c_int;
-    fn hc_head_encode(state: *mut State, value: *const Head) -> c_int;
-
-    fn hc_store_head_preencode(state: *mut State, value: *const StoreHead) -> c_int;
-    fn hc_store_head_encode(state: *mut State, value: *const StoreHead) -> c_int;
-    fn hc_store_head_decode(state: *mut State, result: *mut StoreHead) -> c_int;
-
-    fn hc_store_core_preencode(state: *mut State, value: *const StoreCore) -> c_int;
-    fn hc_store_core_encode(state: *mut State, value: *const StoreCore) -> c_int;
-    fn hc_store_core_decode(state: *mut State, result: *mut StoreCore) -> c_int;
-}
-
-type Encoder<T> = unsafe extern "C" fn(*mut State, *const T) -> c_int;
-type Decoder<T> = unsafe extern "C" fn(*mut State, *mut T) -> c_int;
-
-pub trait Encode: Sized {
+pub trait Record: Sized + Default {
     const PREENCODE: Encoder<Self>;
     const ENCODE: Encoder<Self>;
-}
-
-pub trait Decode: Sized {
     const DECODE: Decoder<Self>;
+    const DESTROY: Destructor<Self>;
 }
 
-impl Encode for TreeNode {
-    const PREENCODE: Encoder<Self> = hc_tree_node_preencode;
-    const ENCODE: Encoder<Self> = hc_tree_node_encode;
-}
-
-impl Decode for TreeNode {
-    const DECODE: Decoder<Self> = hc_tree_node_decode;
-}
-
-impl Encode for Head {
-    const PREENCODE: Encoder<Self> = hc_head_preencode;
-    const ENCODE: Encoder<Self> = hc_head_encode;
-}
-
-impl Encode for StoreHead {
-    const PREENCODE: Encoder<Self> = hc_store_head_preencode;
-    const ENCODE: Encoder<Self> = hc_store_head_encode;
-}
-
-impl Decode for StoreHead {
-    const DECODE: Decoder<Self> = hc_store_head_decode;
-}
-
-impl Encode for StoreCore {
-    const PREENCODE: Encoder<Self> = hc_store_core_preencode;
-    const ENCODE: Encoder<Self> = hc_store_core_encode;
-}
-
-impl Decode for StoreCore {
-    const DECODE: Decoder<Self> = hc_store_core_decode;
-}
-
-// Appends the encoding of `value` to `out` and returns where it was written.
-pub fn encode<T: Encode>(value: &T, out: &mut Vec<u8>) -> Result<Range<usize>> {
-    let mut state = State {
-        start: 0,
-        end: 0,
-        buffer: ptr::null_mut(),
+macro_rules! records {
+    ($($type:ty => $preencode:ident, $encode:ident, $decode:ident, $destroy:ident;)*) => {
+        $(
+            impl Record for $type {
+                const PREENCODE: Encoder<Self> = $preencode;
+                const ENCODE: Encoder<Self> = $encode;
+                const DECODE: Decoder<Self> = $decode;
+                const DESTROY: Destructor<Self> = $destroy;
+            }
+        )*
     };
+}
+
+records! {
+    hc_tree_node_t => hc_tree_node_preencode, hc_tree_node_encode, hc_tree_node_decode, hc_tree_node_destroy;
+    hc_head_t => hc_head_preencode, hc_head_encode, hc_head_decode, hc_head_destroy;
+    hc_store_head_t => hc_store_head_preencode, hc_store_head_encode, hc_store_head_decode, hc_store_head_destroy;
+    hc_store_core_t => hc_store_core_preencode, hc_store_core_encode, hc_store_core_decode, hc_store_core_destroy;
+    hc_manifest_t => hc_manifest_preencode, hc_manifest_encode, hc_manifest_decode, hc_manifest_destroy;
+}
+
+// Appends the encoding of `value` to `out`.
+pub fn encode<T: Record>(value: &T, out: &mut Vec<u8>) -> Result {
+    let mut state = compact_state_t::default();
     check(unsafe { T::PREENCODE(&mut state, value) })?;
 
     let start = out.len();
     out.try_reserve(state.end)?;
     out.resize(start + state.end, 0);
 
-    let mut state = State {
+    let mut state = compact_state_t {
         start,
         end: out.len(),
         buffer: out.as_mut_ptr(),
     };
 
-    if let Err(err) = check(unsafe { T::ENCODE(&mut state, value) }) {
+    let result = check(unsafe { T::ENCODE(&mut state, value) });
+    if result.is_err() {
         out.truncate(start);
-        return Err(err);
     }
 
-    Ok(start..out.len())
+    result
 }
 
-pub unsafe fn decode<T: Decode>(bytes: &[u8], result: *mut T) -> Result {
-    let mut state = State {
+// A decoded record, which may borrow from the bytes it was decoded from.
+pub struct Decoded<'a, T: Record> {
+    record: T,
+    bytes: PhantomData<&'a [u8]>,
+}
+
+impl<T: Record> Deref for Decoded<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.record
+    }
+}
+
+impl<T: Record> Drop for Decoded<'_, T> {
+    fn drop(&mut self) {
+        unsafe { T::DESTROY(&mut self.record) };
+    }
+}
+
+pub fn decode<T: Record>(bytes: &[u8]) -> Result<Decoded<'_, T>> {
+    let mut state = compact_state_t {
         start: 0,
         end: bytes.len(),
         buffer: bytes.as_ptr().cast_mut(),
     };
 
-    check(unsafe { T::DECODE(&mut state, result) })
+    let mut decoded = Decoded {
+        record: T::default(),
+        bytes: PhantomData,
+    };
+
+    check(unsafe { T::DECODE(&mut state, &mut decoded.record) })?;
+
+    Ok(decoded)
 }

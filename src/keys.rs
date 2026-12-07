@@ -1,25 +1,5 @@
-use crate::buffer::Buf;
-
-const TL_HEAD: u64 = 0;
-const TL_CORE_BY_DKEY: u64 = 1;
-const TL_CORE: u64 = 3;
-const TL_DATA: u64 = 4;
-
-const CORE_AUTH: u64 = 0;
-const CORE_SESSIONS: u64 = 1;
-
-const DATA_HEAD: u64 = 0;
-const DATA_DEPENDENCY: u64 = 1;
-const DATA_HINTS: u64 = 2;
-const DATA_BLOCK: u64 = 3;
-const DATA_TREE: u64 = 4;
-const DATA_MARK: u64 = 8;
-
-#[repr(C)]
-pub struct SmallKey {
-    buf: Buf,
-    data: [u8; 64],
-}
+use crate::bindings::{hc_small_key_t as SmallKey, *};
+use crate::crypto::Hash;
 
 pub struct Key {
     data: [u8; 64],
@@ -41,7 +21,9 @@ impl Key {
     }
 
     // Encodes a lexkey uint, which sorts in the same order as the integer.
-    fn uint(self, n: u64) -> Self {
+    fn uint(self, n: impl Into<u64>) -> Self {
+        let n = n.into();
+
         match n {
             0..=0xfb => self.bytes(&[n as u8]),
             0xfc..=0xffff => self.bytes(&[0xfc]).bytes(&(n as u16).to_be_bytes()),
@@ -57,7 +39,7 @@ impl Key {
     unsafe fn write(self, key: *mut SmallKey) {
         unsafe {
             key.write(SmallKey {
-                buf: Buf {
+                buf: hc_buf_t {
                     len: self.len,
                     buffer: (&raw mut (*key).data).cast(),
                 },
@@ -68,31 +50,31 @@ impl Key {
 }
 
 pub fn store_head() -> Key {
-    Key::new().uint(TL_HEAD)
+    Key::new().uint(HC_KEY_TL_HEAD)
 }
 
-pub fn store_core(discovery_key: &[u8; 32]) -> Key {
-    Key::new().uint(TL_CORE_BY_DKEY).bytes(discovery_key)
+pub fn store_core(discovery_key: &Hash) -> Key {
+    Key::new().uint(HC_KEY_TL_CORE_BY_DKEY).bytes(discovery_key)
 }
 
 fn core(core_ptr: u64) -> Key {
-    Key::new().uint(TL_CORE).uint(core_ptr)
+    Key::new().uint(HC_KEY_TL_CORE).uint(core_ptr)
 }
 
 fn data(data_ptr: u64) -> Key {
-    Key::new().uint(TL_DATA).uint(data_ptr)
+    Key::new().uint(HC_KEY_TL_DATA).uint(data_ptr)
 }
 
 pub fn core_head(data_ptr: u64) -> Key {
-    data(data_ptr).uint(DATA_HEAD)
+    data(data_ptr).uint(HC_KEY_DATA_HEAD)
 }
 
 pub fn core_block(data_ptr: u64, index: u64) -> Key {
-    data(data_ptr).uint(DATA_BLOCK).uint(index)
+    data(data_ptr).uint(HC_KEY_DATA_BLOCK).uint(index)
 }
 
 pub fn core_tree(data_ptr: u64, index: u64) -> Key {
-    data(data_ptr).uint(DATA_TREE).uint(index)
+    data(data_ptr).uint(HC_KEY_DATA_TREE).uint(index)
 }
 
 #[unsafe(no_mangle)]
@@ -101,7 +83,7 @@ pub unsafe extern "C" fn hc_key_store_head(key: *mut SmallKey) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hc_key_store_core(key: *mut SmallKey, discovery_key: &[u8; 32]) {
+pub unsafe extern "C" fn hc_key_store_core(key: *mut SmallKey, discovery_key: &Hash) {
     unsafe { store_core(discovery_key).write(key) };
 }
 
@@ -117,12 +99,12 @@ pub unsafe extern "C" fn hc_key_core_data(key: *mut SmallKey, data_ptr: u64) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_key_core_auth(key: *mut SmallKey, core_ptr: u64) {
-    unsafe { core(core_ptr).uint(CORE_AUTH).write(key) };
+    unsafe { core(core_ptr).uint(HC_KEY_CORE_AUTH).write(key) };
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_key_core_sessions(key: *mut SmallKey, core_ptr: u64) {
-    unsafe { core(core_ptr).uint(CORE_SESSIONS).write(key) };
+    unsafe { core(core_ptr).uint(HC_KEY_CORE_SESSIONS).write(key) };
 }
 
 #[unsafe(no_mangle)]
@@ -132,12 +114,12 @@ pub unsafe extern "C" fn hc_key_core_head(key: *mut SmallKey, data_ptr: u64) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_key_core_dependency(key: *mut SmallKey, data_ptr: u64) {
-    unsafe { data(data_ptr).uint(DATA_DEPENDENCY).write(key) };
+    unsafe { data(data_ptr).uint(HC_KEY_DATA_DEPENDENCY).write(key) };
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_key_core_hints(key: *mut SmallKey, data_ptr: u64) {
-    unsafe { data(data_ptr).uint(DATA_HINTS).write(key) };
+    unsafe { data(data_ptr).uint(HC_KEY_DATA_HINTS).write(key) };
 }
 
 #[unsafe(no_mangle)]
@@ -152,5 +134,5 @@ pub unsafe extern "C" fn hc_key_core_tree(key: *mut SmallKey, data_ptr: u64, ind
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_key_core_mark(key: *mut SmallKey, data_ptr: u64, index: u64) {
-    unsafe { data(data_ptr).uint(DATA_MARK).uint(index).write(key) };
+    unsafe { data(data_ptr).uint(HC_KEY_DATA_MARK).uint(index).write(key) };
 }
