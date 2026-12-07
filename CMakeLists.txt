@@ -48,7 +48,6 @@ add_library_targets(
   SOURCES
     schema/hc_schema.c
     src/core.c
-    src/crypto.c
     src/encodings/keys.c
     src/encodings/keys.h
     src/hashes.c
