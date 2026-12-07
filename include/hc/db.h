@@ -363,27 +363,19 @@ hc__db_core_read_flush(hc__db_core_read_t *read) {
 
     if (reads[i].value.data == NULL) continue;
 
-    // Take ownership of the rocksdb-allocated bytes. const_cast is safe
-    // here — librocksdb itself does it inside rocksdb_slice_destroy.
-    e->value.buffer = (uint8_t *) (uintptr_t) reads[i].value.data;
-    e->value.len = reads[i].value.len;
-    reads[i].value.data = NULL;
-    reads[i].value.len = 0;
-
-    if (err < 0) {
-      free(e->value.buffer);
-      e->value.buffer = NULL;
-      e->value.len = 0;
+    // The value is allocated by librocksdb, which on Windows may use a heap of
+    // its own, so it must also be freed by librocksdb.
+    if (err == 0 && e->type == HC__DB_READ_TREE_NODE) {
+      compact_state_t state = {0, reads[i].value.len, (uint8_t *) (uintptr_t) reads[i].value.data};
+      hc_tree_node_decode(&state, (hc_tree_node_t *) e->result);
+    } else if (err == 0 && e->type == HC__DB_READ_BLOCK) {
+      e->value.buffer = (uint8_t *) (uintptr_t) reads[i].value.data;
+      e->value.len = reads[i].value.len;
+      *(hc_buf_t *) e->result = e->value;
       continue;
     }
 
-    if (e->type == HC__DB_READ_TREE_NODE) {
-      compact_state_t state = {0, e->value.len, e->value.buffer};
-      hc_tree_node_decode(&state, (hc_tree_node_t *) e->result);
-      free(e->value.buffer);
-    } else if (e->type == HC__DB_READ_BLOCK) {
-      *(hc_buf_t *) e->result = e->value;
-    }
+    rocksdb_slice_destroy(&reads[i].value);
   }
 
   rocksdb_read_cleanup(&batch);
@@ -599,11 +591,9 @@ hc__db_store_read_flush(hc__db_store_read_t *read) {
 
     uint8_t *bytes = (uint8_t *) (uintptr_t) reads[i].value.data;
     size_t len = reads[i].value.len;
-    reads[i].value.data = NULL;
-    reads[i].value.len = 0;
 
     if (err < 0) {
-      free(bytes);
+      rocksdb_slice_destroy(&reads[i].value);
       continue;
     }
 
@@ -620,7 +610,7 @@ hc__db_store_read_flush(hc__db_store_read_t *read) {
         out->found = 1;
       }
     }
-    free(bytes);
+    rocksdb_slice_destroy(&reads[i].value);
   }
 
   rocksdb_read_cleanup(&batch);
