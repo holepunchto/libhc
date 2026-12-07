@@ -5,13 +5,13 @@
 #include <rocksdb.h>
 #include <uv.h>
 
-#include "hc/db.h"
-#include "hc/keys.h"
+#include <hc/db.h>
+#include <hc/keys.h>
+
 #include "tmp.h"
 
-
 static void
-decode_tree_node (uint8_t *data, size_t len, hc_tree_node_t *out) {
+decode_tree_node(uint8_t *data, size_t len, hc_tree_node_t *out) {
   compact_state_t s = {0, len, data};
   hc_tree_node_decode(&s, out);
 }
@@ -19,7 +19,7 @@ decode_tree_node (uint8_t *data, size_t len, hc_tree_node_t *out) {
 // Read a single key directly via rocksdb. Returns the value (caller frees
 // via rocksdb_slice_destroy) or {NULL, 0} if not found.
 static rocksdb_slice_t
-read_key (hc__db_core_t *db, const uint8_t *key, size_t key_len) {
+read_key(hc__db_core_t *db, const uint8_t *key, size_t key_len) {
   rocksdb_read_t r;
   r.type = rocksdb_get;
   r.column_family = db->db->cf;
@@ -33,7 +33,7 @@ read_key (hc__db_core_t *db, const uint8_t *key, size_t key_len) {
 }
 
 int
-main () {
+main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-db") == 0);
 

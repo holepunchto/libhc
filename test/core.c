@@ -4,14 +4,15 @@
 #include <flattree.h>
 #include <uv.h>
 
-#include "hc/core.h"
-#include "hc/db.h"
+#include <hc/core.h>
+#include <hc/db.h>
+
 #include "tmp.h"
 
 #define N 2000
 
 int
-main () {
+main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-core") == 0);
 

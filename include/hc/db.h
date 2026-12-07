@@ -23,7 +23,7 @@ extern "C" {
 // blocks, deletes, reads, cores) is grown and realloc'd. Build the rocksdb
 // slice from the inline storage, which always tracks the key's current address.
 static inline rocksdb_slice_t
-hc__key_slice (const hc_small_key_t *key) {
+hc__key_slice(const hc_small_key_t *key) {
   return rocksdb_slice_init((const char *) key->data, key->buf.len);
 }
 
@@ -52,27 +52,26 @@ struct hc__db_s {
 // `loop` is used by librocksdb's worker machinery; in sync mode (cb ==
 // NULL) it isn't actually serviced but is still required by the API.
 static inline int
-hc__db_init (hc__db_t *db, const char *path, uv_loop_t *loop) {
+hc__db_init(hc__db_t *db, const char *path, uv_loop_t *loop) {
   if (path == NULL) return -1;
 
-  rocksdb_options_t opts = {
-    .create_if_missing = true,
-    .create_missing_column_families = true,
-  };
+  rocksdb_options_t opts;
+  rocksdb_options_init(&opts);
+  opts.create_if_missing = true;
+  opts.create_missing_column_families = true;
 
   // Mirror hypercore-storage/lib/index.js createColumnFamily: blob files
   // for large values, 8KB table blocks, index/filter blocks cached.
-  rocksdb_column_family_options_t cf_opts = {
-    .version = 5,
-    .compaction_style = rocksdb_level_compaction,
-    .enable_blob_files = true,
-    .min_blob_size = 4096,
-    .blob_file_size = 256ULL * 1024 * 1024,
-    .enable_blob_garbage_collection = true,
-    .block_size = 8 * 1024,
-    .cache_index_and_filter_blocks = true,
-    .format_version = 6,
-  };
+  rocksdb_column_family_options_t cf_opts;
+  rocksdb_column_family_options_init(&cf_opts);
+  cf_opts.compaction_style = rocksdb_level_compaction;
+  cf_opts.enable_blob_files = true;
+  cf_opts.min_blob_size = 4096;
+  cf_opts.blob_file_size = 256ULL * 1024 * 1024;
+  cf_opts.enable_blob_garbage_collection = true;
+  cf_opts.block_size = 8 * 1024;
+  cf_opts.cache_index_and_filter_blocks = true;
+  cf_opts.format_version = 6;
 
   rocksdb_column_family_descriptor_t descs[2] = {
     rocksdb_column_family_descriptor("default", NULL),
@@ -97,7 +96,7 @@ hc__db_init (hc__db_t *db, const char *path, uv_loop_t *loop) {
 }
 
 static inline void
-hc__db_destroy (hc__db_t *db) {
+hc__db_destroy(hc__db_t *db) {
   rocksdb_column_family_destroy(&db->rocks, db->cf);
 
   rocksdb_close_t req;
@@ -114,7 +113,7 @@ struct hc__db_core_s {
 };
 
 static inline int
-hc__db_core_init (hc__db_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc__db_t *db) {
+hc__db_core_init(hc__db_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc__db_t *db) {
   core->db = db;
   core->core_ptr = core_ptr;
   core->data_ptr = data_ptr;
@@ -122,7 +121,7 @@ hc__db_core_init (hc__db_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc_
 }
 
 static inline void
-hc__db_core_destroy (hc__db_core_t *db) {
+hc__db_core_destroy(hc__db_core_t *db) {
   (void) db;
 }
 
@@ -149,15 +148,18 @@ typedef struct {
 typedef struct hc__db_core_write_s hc__db_core_write_t;
 struct hc__db_core_write_s {
   hc__db_core_t *db;
-  HC__ARRAY(hc__db_tree_node_kv_t) tree_nodes;
-  HC__ARRAY(hc__db_block_kv_t) blocks;
-  HC__ARRAY(hc_small_key_t) deletes;
+  HC__ARRAY(hc__db_tree_node_kv_t)
+  tree_nodes;
+  HC__ARRAY(hc__db_block_kv_t)
+  blocks;
+  HC__ARRAY(hc_small_key_t)
+  deletes;
   hc__db_core_head_kv_t head;
   uint8_t has_head;
 };
 
 static inline void
-hc__db_core_write_init (hc__db_core_write_t *write, hc__db_core_t *db) {
+hc__db_core_write_init(hc__db_core_write_t *write, hc__db_core_t *db) {
   write->db = db;
   hc__array_init(&write->tree_nodes);
   hc__array_init(&write->blocks);
@@ -166,29 +168,29 @@ hc__db_core_write_init (hc__db_core_write_t *write, hc__db_core_t *db) {
 }
 
 static inline int
-hc__db_core_write_ensure_tree_nodes (hc__db_core_write_t *write, size_t capacity) {
+hc__db_core_write_ensure_tree_nodes(hc__db_core_write_t *write, size_t capacity) {
   return hc__array_grow(&write->tree_nodes, write->tree_nodes.length + capacity);
 }
 
 static inline int
-hc__db_core_write_ensure_blocks (hc__db_core_write_t *write, size_t capacity) {
+hc__db_core_write_ensure_blocks(hc__db_core_write_t *write, size_t capacity) {
   return hc__array_grow(&write->blocks, write->blocks.length + capacity);
 }
 
 static inline int
-hc__db_core_write_ensure_deletes (hc__db_core_write_t *write, size_t capacity) {
+hc__db_core_write_ensure_deletes(hc__db_core_write_t *write, size_t capacity) {
   return hc__array_grow(&write->deletes, write->deletes.length + capacity);
 }
 
 static inline void
-hc__db_core_write_destroy (hc__db_core_write_t *write) {
+hc__db_core_write_destroy(hc__db_core_write_t *write) {
   hc__array_destroy(&write->tree_nodes);
   hc__array_destroy(&write->blocks);
   hc__array_destroy(&write->deletes);
 }
 
 static inline int
-hc__db_core_write_flush (hc__db_core_write_t *write) {
+hc__db_core_write_flush(hc__db_core_write_t *write) {
   size_t total = write->tree_nodes.length + write->blocks.length + write->deletes.length + (write->has_head ? 1 : 0);
   if (total == 0) return 0;
 
@@ -242,7 +244,7 @@ hc__db_core_write_flush (hc__db_core_write_t *write) {
 }
 
 static inline int
-hc__db_core_write_head (hc__db_core_write_t *write, const hc_head_t *head) {
+hc__db_core_write_head(hc__db_core_write_t *write, const hc_head_t *head) {
   hc_key_core_head(&write->head.key, write->db->data_ptr);
   compact_state_t state = {0, sizeof(write->head.value_data), write->head.value_data};
   hc_head_encode(&state, head);
@@ -253,7 +255,7 @@ hc__db_core_write_head (hc__db_core_write_t *write, const hc_head_t *head) {
 }
 
 static inline int
-hc__db_core_write_tree_node (hc__db_core_write_t *write, const hc_tree_node_t *node) {
+hc__db_core_write_tree_node(hc__db_core_write_t *write, const hc_tree_node_t *node) {
   if (hc__array_grow(&write->tree_nodes, write->tree_nodes.length + 1) < 0) return -1;
 
   hc__db_tree_node_kv_t *kv = &write->tree_nodes.buffers[write->tree_nodes.length++];
@@ -269,7 +271,7 @@ hc__db_core_write_tree_node (hc__db_core_write_t *write, const hc_tree_node_t *n
 
 // The bytes referenced by `value` must remain valid until hc__db_core_write_flush.
 static inline int
-hc__db_core_write_block (hc__db_core_write_t *write, uint64_t index, hc_buf_t value) {
+hc__db_core_write_block(hc__db_core_write_t *write, uint64_t index, hc_buf_t value) {
   if (hc__array_grow(&write->blocks, write->blocks.length + 1) < 0) return -1;
 
   hc__db_block_kv_t *kv = &write->blocks.buffers[write->blocks.length++];
@@ -280,14 +282,14 @@ hc__db_core_write_block (hc__db_core_write_t *write, uint64_t index, hc_buf_t va
 }
 
 static inline int
-hc__db_core_write_del_tree_node (hc__db_core_write_t *write, uint64_t index) {
+hc__db_core_write_del_tree_node(hc__db_core_write_t *write, uint64_t index) {
   if (hc__array_grow(&write->deletes, write->deletes.length + 1) < 0) return -1;
   hc_key_core_tree(&write->deletes.buffers[write->deletes.length++], write->db->data_ptr, index);
   return 0;
 }
 
 static inline int
-hc__db_core_write_del_block (hc__db_core_write_t *write, uint64_t index) {
+hc__db_core_write_del_block(hc__db_core_write_t *write, uint64_t index) {
   if (hc__array_grow(&write->deletes, write->deletes.length + 1) < 0) return -1;
   hc_key_core_block(&write->deletes.buffers[write->deletes.length++], write->db->data_ptr, index);
   return 0;
@@ -309,32 +311,33 @@ typedef struct {
 
 typedef struct {
   hc__db_core_t *db;
-  HC__ARRAY(hc__db_small_read_t) small_reads;
+  HC__ARRAY(hc__db_small_read_t)
+  small_reads;
 } hc__db_core_read_t;
 
 static inline void
-hc__db_core_read_init (hc__db_core_read_t *read, hc__db_core_t *db) {
+hc__db_core_read_init(hc__db_core_read_t *read, hc__db_core_t *db) {
   read->db = db;
   hc__array_init(&read->small_reads);
 }
 
 static inline int
-hc__db_core_read_ensure_tree_nodes (hc__db_core_read_t *read, size_t capacity) {
+hc__db_core_read_ensure_tree_nodes(hc__db_core_read_t *read, size_t capacity) {
   return hc__array_grow(&read->small_reads, read->small_reads.length + capacity);
 }
 
 static inline int
-hc__db_core_read_ensure_blocks (hc__db_core_read_t *read, size_t capacity) {
+hc__db_core_read_ensure_blocks(hc__db_core_read_t *read, size_t capacity) {
   return hc__array_grow(&read->small_reads, read->small_reads.length + capacity);
 }
 
 static inline void
-hc__db_core_read_destroy (hc__db_core_read_t *read) {
+hc__db_core_read_destroy(hc__db_core_read_t *read) {
   hc__array_destroy(&read->small_reads);
 }
 
 static inline int
-hc__db_core_read_flush (hc__db_core_read_t *read) {
+hc__db_core_read_flush(hc__db_core_read_t *read) {
   size_t total = read->small_reads.length;
   if (total == 0) return 0;
 
@@ -360,27 +363,19 @@ hc__db_core_read_flush (hc__db_core_read_t *read) {
 
     if (reads[i].value.data == NULL) continue;
 
-    // Take ownership of the rocksdb-allocated bytes. const_cast is safe
-    // here — librocksdb itself does it inside rocksdb_slice_destroy.
-    e->value.buffer = (uint8_t *) (uintptr_t) reads[i].value.data;
-    e->value.len = reads[i].value.len;
-    reads[i].value.data = NULL;
-    reads[i].value.len = 0;
-
-    if (err < 0) {
-      free(e->value.buffer);
-      e->value.buffer = NULL;
-      e->value.len = 0;
+    // The value is allocated by librocksdb, which on Windows may use a heap of
+    // its own, so it must also be freed by librocksdb.
+    if (err == 0 && e->type == HC__DB_READ_TREE_NODE) {
+      compact_state_t state = {0, reads[i].value.len, (uint8_t *) (uintptr_t) reads[i].value.data};
+      hc_tree_node_decode(&state, (hc_tree_node_t *) e->result);
+    } else if (err == 0 && e->type == HC__DB_READ_BLOCK) {
+      e->value.buffer = (uint8_t *) (uintptr_t) reads[i].value.data;
+      e->value.len = reads[i].value.len;
+      *(hc_buf_t *) e->result = e->value;
       continue;
     }
 
-    if (e->type == HC__DB_READ_TREE_NODE) {
-      compact_state_t state = {0, e->value.len, e->value.buffer};
-      hc_tree_node_decode(&state, (hc_tree_node_t *) e->result);
-      free(e->value.buffer);
-    } else if (e->type == HC__DB_READ_BLOCK) {
-      *(hc_buf_t *) e->result = e->value;
-    }
+    rocksdb_slice_destroy(&reads[i].value);
   }
 
   rocksdb_read_cleanup(&batch);
@@ -389,7 +384,7 @@ hc__db_core_read_flush (hc__db_core_read_t *read) {
 }
 
 static inline int
-hc__db_core_read_get_tree_node (hc__db_core_read_t *read, uint64_t index, hc_tree_node_t *result) {
+hc__db_core_read_get_tree_node(hc__db_core_read_t *read, uint64_t index, hc_tree_node_t *result) {
   if (hc__array_grow(&read->small_reads, read->small_reads.length + 1) < 0) return -1;
   hc__db_small_read_t *e = &read->small_reads.buffers[read->small_reads.length++];
   e->type = HC__DB_READ_TREE_NODE;
@@ -401,7 +396,7 @@ hc__db_core_read_get_tree_node (hc__db_core_read_t *read, uint64_t index, hc_tre
 }
 
 static inline int
-hc__db_core_read_get_block (hc__db_core_read_t *read, uint64_t index, hc_buf_t *result) {
+hc__db_core_read_get_block(hc__db_core_read_t *read, uint64_t index, hc_buf_t *result) {
   if (hc__array_grow(&read->small_reads, read->small_reads.length + 1) < 0) return -1;
   hc__db_small_read_t *e = &read->small_reads.buffers[read->small_reads.length++];
   e->type = HC__DB_READ_BLOCK;
@@ -435,23 +430,24 @@ struct hc__db_store_write_s {
   hc__db_t *db;
   hc__db_store_head_kv_t head;
   uint8_t has_head;
-  HC__ARRAY(hc__db_store_core_kv_t) cores;
+  HC__ARRAY(hc__db_store_core_kv_t)
+  cores;
 };
 
 static inline void
-hc__db_store_write_init (hc__db_store_write_t *write, hc__db_t *db) {
+hc__db_store_write_init(hc__db_store_write_t *write, hc__db_t *db) {
   write->db = db;
   write->has_head = 0;
   hc__array_init(&write->cores);
 }
 
 static inline void
-hc__db_store_write_destroy (hc__db_store_write_t *write) {
+hc__db_store_write_destroy(hc__db_store_write_t *write) {
   hc__array_destroy(&write->cores);
 }
 
 static inline int
-hc__db_store_write_set_head (hc__db_store_write_t *write, const hc_store_head_t *head) {
+hc__db_store_write_set_head(hc__db_store_write_t *write, const hc_store_head_t *head) {
   hc_key_store_head(&write->head.key);
   compact_state_t state = {0, sizeof(write->head.value_data), write->head.value_data};
   hc_store_head_encode(&state, head);
@@ -462,7 +458,7 @@ hc__db_store_write_set_head (hc__db_store_write_t *write, const hc_store_head_t 
 }
 
 static inline int
-hc__db_store_write_put_core (hc__db_store_write_t *write, const hc_hash_t discovery_key, uint64_t core_ptr, uint64_t data_ptr) {
+hc__db_store_write_put_core(hc__db_store_write_t *write, const hc_hash_t discovery_key, uint64_t core_ptr, uint64_t data_ptr) {
   if (hc__array_grow(&write->cores, write->cores.length + 1) < 0) return -1;
   hc__db_store_core_kv_t *kv = &write->cores.buffers[write->cores.length++];
   hc_key_store_core(&kv->key, discovery_key);
@@ -475,7 +471,7 @@ hc__db_store_write_put_core (hc__db_store_write_t *write, const hc_hash_t discov
 }
 
 static inline int
-hc__db_store_write_flush (hc__db_store_write_t *write) {
+hc__db_store_write_flush(hc__db_store_write_t *write) {
   size_t total = write->cores.length + (write->has_head ? 1 : 0);
   if (total == 0) return 0;
 
@@ -524,23 +520,24 @@ typedef struct {
 
 typedef struct {
   hc__db_t *db;
-  HC__ARRAY(hc__db_store_small_read_t) small_reads;
+  HC__ARRAY(hc__db_store_small_read_t)
+  small_reads;
 } hc__db_store_read_t;
 
 static inline void
-hc__db_store_read_init (hc__db_store_read_t *read, hc__db_t *db) {
+hc__db_store_read_init(hc__db_store_read_t *read, hc__db_t *db) {
   read->db = db;
   hc__array_init(&read->small_reads);
 }
 
 static inline void
-hc__db_store_read_destroy (hc__db_store_read_t *read) {
+hc__db_store_read_destroy(hc__db_store_read_t *read) {
   hc__array_destroy(&read->small_reads);
 }
 
 // Result is populated to a zero-initialized head on miss (i.e. fresh store).
 static inline int
-hc__db_store_read_get_head (hc__db_store_read_t *read, hc_store_head_t *result) {
+hc__db_store_read_get_head(hc__db_store_read_t *read, hc_store_head_t *result) {
   if (hc__array_grow(&read->small_reads, read->small_reads.length + 1) < 0) return -1;
   hc__db_store_small_read_t *e = &read->small_reads.buffers[read->small_reads.length++];
   e->type = HC__DB_STORE_READ_HEAD;
@@ -553,7 +550,7 @@ hc__db_store_read_get_head (hc__db_store_read_t *read, hc_store_head_t *result) 
 
 // Result.found is set to 0 on miss, 1 on hit (with core_ptr/data_ptr populated).
 static inline int
-hc__db_store_read_get_core (hc__db_store_read_t *read, const hc_hash_t discovery_key, hc_store_core_lookup_t *result) {
+hc__db_store_read_get_core(hc__db_store_read_t *read, const hc_hash_t discovery_key, hc_store_core_lookup_t *result) {
   if (hc__array_grow(&read->small_reads, read->small_reads.length + 1) < 0) return -1;
   hc__db_store_small_read_t *e = &read->small_reads.buffers[read->small_reads.length++];
   e->type = HC__DB_STORE_READ_CORE;
@@ -566,7 +563,7 @@ hc__db_store_read_get_core (hc__db_store_read_t *read, const hc_hash_t discovery
 }
 
 static inline int
-hc__db_store_read_flush (hc__db_store_read_t *read) {
+hc__db_store_read_flush(hc__db_store_read_t *read) {
   size_t total = read->small_reads.length;
   if (total == 0) return 0;
 
@@ -594,11 +591,9 @@ hc__db_store_read_flush (hc__db_store_read_t *read) {
 
     uint8_t *bytes = (uint8_t *) (uintptr_t) reads[i].value.data;
     size_t len = reads[i].value.len;
-    reads[i].value.data = NULL;
-    reads[i].value.len = 0;
 
     if (err < 0) {
-      free(bytes);
+      rocksdb_slice_destroy(&reads[i].value);
       continue;
     }
 
@@ -615,7 +610,7 @@ hc__db_store_read_flush (hc__db_store_read_t *read) {
         out->found = 1;
       }
     }
-    free(bytes);
+    rocksdb_slice_destroy(&reads[i].value);
   }
 
   rocksdb_read_cleanup(&batch);

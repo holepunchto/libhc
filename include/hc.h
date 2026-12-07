@@ -1,15 +1,17 @@
 #ifndef HC_H
 #define HC_H
 
+#include "hc/export.h"
+
 #include "hc/array.h"
 #include "hc/buffer.h"
 #include "hc/core.h"
 #include "hc/crypto.h"
+#include "hc/db.h"
 #include "hc/head.h"
 #include "hc/keys.h"
-#include "hc/merkle_tree.h"
 #include "hc/manifest.h"
-#include "hc/db.h"
+#include "hc/merkle_tree.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,8 +21,8 @@ extern "C" {
 // hashes). Should be called once before any other libhc function.
 // Returns 0 on success, 1 if already initialised, -1 on failure
 // (mirroring sodium_init).
-int
-hc_init (void);
+HC_EXPORT int
+hc_init(void);
 
 #ifdef __cplusplus
 }

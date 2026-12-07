@@ -5,8 +5,8 @@
 
 #include <compact.h>
 
-#include "hc.h"
-#include "hc/hashes.h"
+#include <hc.h>
+#include <hc/hashes.h>
 
 // Expected bytes produced by the JS hypercore messages.manifest codec for this
 // exact manifest object (verified against the live JS implementation).
@@ -18,15 +18,75 @@ static const uint8_t expected[] = {
   0x01, // signers.length=1
   0x00, // signature=ed25519
   // namespace (32 bytes)
-  65, 68, 238, 165, 49, 228, 131, 213, 78, 12, 20, 244, 202, 104, 224, 100,
-  79, 53, 83, 67, 255, 111, 203, 15, 0, 82, 0, 225, 44, 215, 71, 203,
+  65,
+  68,
+  238,
+  165,
+  49,
+  228,
+  131,
+  213,
+  78,
+  12,
+  20,
+  244,
+  202,
+  104,
+  224,
+  100,
+  79,
+  53,
+  83,
+  67,
+  255,
+  111,
+  203,
+  15,
+  0,
+  82,
+  0,
+  225,
+  44,
+  215,
+  71,
+  203,
   // publicKey (32 bytes)
-  151, 21, 96, 60, 4, 102, 108, 2, 49, 177, 37, 35, 250, 78, 134, 54,
-  41, 139, 12, 152, 134, 19, 251, 37, 63, 214, 175, 138, 18, 82, 17, 224,
+  151,
+  21,
+  96,
+  60,
+  4,
+  102,
+  108,
+  2,
+  49,
+  177,
+  37,
+  35,
+  250,
+  78,
+  134,
+  54,
+  41,
+  139,
+  12,
+  152,
+  134,
+  19,
+  251,
+  37,
+  63,
+  214,
+  175,
+  138,
+  18,
+  82,
+  17,
+  224,
 };
 
 int
-main () {
+main() {
   assert(hc_init() >= 0);
 
   hc_signer_t signer = {
@@ -77,10 +137,38 @@ main () {
 
   // Verify manifest hash matches JS manifestHash() output.
   static const uint8_t expected_hash[32] = {
-    0xdf, 0x06, 0x2e, 0xc2, 0x28, 0x0a, 0xeb, 0x86,
-    0x72, 0xd3, 0xd4, 0xf6, 0x33, 0xf8, 0x8d, 0x3a,
-    0x13, 0xce, 0x2c, 0x84, 0x5f, 0xad, 0x68, 0x9a,
-    0x5f, 0x39, 0x66, 0x2f, 0x11, 0x65, 0xd4, 0x9d,
+    0xdf,
+    0x06,
+    0x2e,
+    0xc2,
+    0x28,
+    0x0a,
+    0xeb,
+    0x86,
+    0x72,
+    0xd3,
+    0xd4,
+    0xf6,
+    0x33,
+    0xf8,
+    0x8d,
+    0x3a,
+    0x13,
+    0xce,
+    0x2c,
+    0x84,
+    0x5f,
+    0xad,
+    0x68,
+    0x9a,
+    0x5f,
+    0x39,
+    0x66,
+    0x2f,
+    0x11,
+    0x65,
+    0xd4,
+    0x9d,
   };
 
   hc_hash_t hash;

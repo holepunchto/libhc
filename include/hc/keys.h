@@ -5,6 +5,7 @@
 
 #include "buffer.h"
 #include "crypto.h"
+#include "export.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,41 +52,41 @@ typedef struct {
 // keys sort lexicographically in the same order as the logical (tl, ptr,
 // subtype, index) tuple.
 
-void
-hc_key_store_head (hc_small_key_t *key);
+HC_EXPORT void
+hc_key_store_head(hc_small_key_t *key);
 
-void
-hc_key_store_core (hc_small_key_t *key, const hc_hash_t discovery_key);
+HC_EXPORT void
+hc_key_store_core(hc_small_key_t *key, const hc_hash_t discovery_key);
 
-void
-hc_key_core_core (hc_small_key_t *key, uint64_t core_ptr);
+HC_EXPORT void
+hc_key_core_core(hc_small_key_t *key, uint64_t core_ptr);
 
-void
-hc_key_core_data (hc_small_key_t *key, uint64_t data_ptr);
+HC_EXPORT void
+hc_key_core_data(hc_small_key_t *key, uint64_t data_ptr);
 
-void
-hc_key_core_auth (hc_small_key_t *key, uint64_t core_ptr);
+HC_EXPORT void
+hc_key_core_auth(hc_small_key_t *key, uint64_t core_ptr);
 
-void
-hc_key_core_sessions (hc_small_key_t *key, uint64_t core_ptr);
+HC_EXPORT void
+hc_key_core_sessions(hc_small_key_t *key, uint64_t core_ptr);
 
-void
-hc_key_core_head (hc_small_key_t *key, uint64_t data_ptr);
+HC_EXPORT void
+hc_key_core_head(hc_small_key_t *key, uint64_t data_ptr);
 
-void
-hc_key_core_dependency (hc_small_key_t *key, uint64_t data_ptr);
+HC_EXPORT void
+hc_key_core_dependency(hc_small_key_t *key, uint64_t data_ptr);
 
-void
-hc_key_core_hints (hc_small_key_t *key, uint64_t data_ptr);
+HC_EXPORT void
+hc_key_core_hints(hc_small_key_t *key, uint64_t data_ptr);
 
-void
-hc_key_core_block (hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
+HC_EXPORT void
+hc_key_core_block(hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
 
-void
-hc_key_core_tree (hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
+HC_EXPORT void
+hc_key_core_tree(hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
 
-void
-hc_key_core_mark (hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
+HC_EXPORT void
+hc_key_core_mark(hc_small_key_t *key, uint64_t data_ptr, uint64_t index);
 
 #ifdef __cplusplus
 }

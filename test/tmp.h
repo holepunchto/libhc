@@ -11,7 +11,7 @@
 // calling rmdir with the wrong path (e.g. "/" or a real user directory).
 // Returns 1 if `path` is safe to operate on, 0 otherwise.
 static int
-hc__test_path_under_tmpdir (const char *path) {
+hc__test_path_under_tmpdir(const char *path) {
   if (path == NULL) return 0;
 
   char base[1024];
@@ -20,8 +20,8 @@ hc__test_path_under_tmpdir (const char *path) {
 
   // base_len from uv_os_tmpdir excludes the NUL terminator.
   if (strncmp(path, base, base_len) != 0) return 0;
-  if (path[base_len] != '/') return 0;          // exact base or "<base>foo"
-  if (path[base_len + 1] == '\0') return 0;     // just "<base>/"
+  if (path[base_len] != '/') return 0;      // exact base or "<base>foo"
+  if (path[base_len + 1] == '\0') return 0; // just "<base>/"
 
   return 1;
 }
@@ -30,7 +30,7 @@ hc__test_path_under_tmpdir (const char *path) {
 // The resulting path is written to `out` (must be at least 2048 bytes).
 // Returns 0 on success or a libuv error code on failure.
 static int
-hc_test_mkdtemp (char *out, size_t out_size, const char *prefix) {
+hc_test_mkdtemp(char *out, size_t out_size, const char *prefix) {
   char base[1024];
   size_t base_len = sizeof(base);
   if (uv_os_tmpdir(base, &base_len) != 0) return UV_ENOENT;
@@ -66,7 +66,7 @@ hc_test_mkdtemp (char *out, size_t out_size, const char *prefix) {
 //   * Detects path-join truncation and aborts the entry rather than
 //     operating on a wrong path.
 static int
-hc_test_rmdir (const char *path) {
+hc_test_rmdir(const char *path) {
   if (!hc__test_path_under_tmpdir(path)) return UV_EINVAL;
 
   uv_loop_t *loop = uv_default_loop();

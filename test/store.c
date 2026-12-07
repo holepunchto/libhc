@@ -3,13 +3,14 @@
 
 #include <uv.h>
 
-#include "hc/buffer.h"
-#include "hc/core.h"
-#include "hc/store.h"
+#include <hc/buffer.h>
+#include <hc/core.h>
+#include <hc/store.h>
+
 #include "tmp.h"
 
 int
-main () {
+main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-store") == 0);
 

@@ -8,6 +8,24 @@
 #include <compact.h>
 #include <stdbool.h>
 
+#if defined(_WIN32)
+#if defined(HC_SCHEMA_BUILDING)
+#define HC_SCHEMA_EXPORT __declspec(dllexport)
+#elif defined(HC_SCHEMA_SHARED)
+#define HC_SCHEMA_EXPORT __declspec(dllimport)
+#else
+#define HC_SCHEMA_EXPORT
+#endif
+#elif defined(__GNUC__)
+#define HC_SCHEMA_EXPORT __attribute__((visibility("default")))
+#else
+#define HC_SCHEMA_EXPORT
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // @hc/tree-node
 typedef struct hc_tree_node_s {
   uint64_t index;
@@ -15,16 +33,16 @@ typedef struct hc_tree_node_s {
   uint8_t hash[32];
 } hc_tree_node_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_tree_node_preencode (compact_state_t *state, const hc_tree_node_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_tree_node_encode (compact_state_t *state, const hc_tree_node_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_tree_node_decode (compact_state_t *state, hc_tree_node_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_tree_node_destroy (hc_tree_node_t *result);
 
 // @hc/head
@@ -38,16 +56,16 @@ typedef struct hc_head_s {
   uint64_t timestamp;
 } hc_head_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_head_preencode (compact_state_t *state, const hc_head_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_head_encode (compact_state_t *state, const hc_head_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_head_decode (compact_state_t *state, hc_head_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_head_destroy (hc_head_t *result);
 
 // @hc/store-head
@@ -61,16 +79,16 @@ typedef struct hc_store_head_s {
   uint8_t default_discovery_key[32];
 } hc_store_head_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_head_preencode (compact_state_t *state, const hc_store_head_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_head_encode (compact_state_t *state, const hc_store_head_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_head_decode (compact_state_t *state, hc_store_head_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_store_head_destroy (hc_store_head_t *result);
 
 // @hc/store-core
@@ -79,16 +97,16 @@ typedef struct hc_store_core_s {
   uint64_t data_ptr;
 } hc_store_core_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_core_preencode (compact_state_t *state, const hc_store_core_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_core_encode (compact_state_t *state, const hc_store_core_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_store_core_decode (compact_state_t *state, hc_store_core_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_store_core_destroy (hc_store_core_t *result);
 
 // @hc/signer
@@ -98,16 +116,16 @@ typedef struct hc_signer_s {
   uint8_t public_key[32];
 } hc_signer_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_signer_preencode (compact_state_t *state, const hc_signer_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_signer_encode (compact_state_t *state, const hc_signer_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_signer_decode (compact_state_t *state, hc_signer_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_signer_destroy (hc_signer_t *result);
 
 // @hc/prologue
@@ -116,16 +134,16 @@ typedef struct hc_prologue_s {
   uint64_t length;
 } hc_prologue_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_prologue_preencode (compact_state_t *state, const hc_prologue_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_prologue_encode (compact_state_t *state, const hc_prologue_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_prologue_decode (compact_state_t *state, hc_prologue_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_prologue_destroy (hc_prologue_t *result);
 
 // @hc/manifest
@@ -146,16 +164,20 @@ typedef struct hc_manifest_s {
   size_t user_data_len;
 } hc_manifest_t;
 
-int
+HC_SCHEMA_EXPORT int
 hc_manifest_preencode (compact_state_t *state, const hc_manifest_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_manifest_encode (compact_state_t *state, const hc_manifest_t *value);
 
-int
+HC_SCHEMA_EXPORT int
 hc_manifest_decode (compact_state_t *state, hc_manifest_t *result);
 
-void
+HC_SCHEMA_EXPORT void
 hc_manifest_destroy (hc_manifest_t *result);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif // HC_SCHEMA_H

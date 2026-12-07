@@ -1,29 +1,17 @@
-list(APPEND tests
-  core
-  crypto
-  db
-  manifest
-  store
+add_test_executables(
+  core.c
+  crypto.c
+  db.c
+  manifest.c
+  store.c
+  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+  LINK
+    hc::<TYPE>
+    flattree::headers
 )
 
-foreach(test IN LISTS tests)
-  add_executable(${test} ${test}.c)
+set(BENCH OFF CACHE BOOL "Build the benchmarks")
 
-  target_link_libraries(
-    ${test}
-    PRIVATE
-      hc_static
-  )
-
-  add_test(
-    NAME ${test}
-    COMMAND ${test}
-    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
-  )
-
-  set_tests_properties(
-    ${test}
-    PROPERTIES
-    TIMEOUT 30
-  )
-endforeach()
+if(BENCH)
+  add_subdirectory(bench)
+endif()
