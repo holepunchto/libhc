@@ -1,30 +1,36 @@
 use std::cell::UnsafeCell;
-use std::ffi::CStr;
+use std::ffi::{CStr, c_char, c_int};
 use std::ops::{Deref, Range};
 use std::ptr;
 use std::slice;
 
 use crate::bindings::*;
 use crate::keys::Key;
-use crate::schema::{self, Encode};
-use crate::{Error, Result};
+use crate::schema::{self, Record};
+use crate::{Error, Result, check};
 
-fn slice(bytes: &[u8]) -> rocksdb_slice_t {
+fn rocks_slice(bytes: &[u8]) -> rocksdb_slice_t {
     unsafe { rocksdb_slice_init(bytes.as_ptr().cast(), bytes.len()) }
+}
+
+fn request(status: c_int, error: *const c_char) -> Result {
+    check(status)?;
+    if error.is_null() { Ok(()) } else { Err(Error) }
 }
 
 // A RocksDB handle along with the `corestore` column family, which holds
 // every record.
 pub struct Db {
-    rocks: UnsafeCell<rocksdb_t>,
+    // Boxed, as librocksdb keeps a pointer to it.
+    rocks: Box<UnsafeCell<rocksdb_t>>,
     cf: *mut rocksdb_column_family_t,
 }
 
 impl Db {
     // Opens the database at `path` synchronously, using the same column family
     // name and tuning as the JS hypercore-storage so the on-disk layout is
-    // interoperable. The database must not move once opened.
-    pub fn open(&mut self, path: &CStr, event_loop: *mut uv_loop_t) -> Result {
+    // interoperable.
+    pub fn open(path: &CStr, event_loop: *mut uv_loop_t) -> Result<Self> {
         let mut options = rocksdb_options_t::default();
         unsafe { rocksdb_options_init(&mut options) };
         options.create_if_missing = true;
@@ -50,12 +56,13 @@ impl Db {
         };
         let mut handles = [ptr::null_mut(); 2];
 
+        let rocks = Box::new(UnsafeCell::new(rocksdb_t::default()));
         let mut req = rocksdb_open_t::default();
 
         let status = unsafe {
             rocksdb_open(
                 event_loop,
-                self.rocks.get(),
+                rocks.get(),
                 &mut req,
                 path.as_ptr(),
                 &options,
@@ -67,19 +74,18 @@ impl Db {
             )
         };
 
-        let failed = status < 0 || !req.error.is_null();
+        let result = request(status, req.error);
         unsafe { rocksdb_open_cleanup(&mut req) };
-
-        if failed {
-            return Err(Error);
-        }
+        result?;
 
         // Every existing column family must be opened, but only `corestore`
         // is used. Destroying a handle leaves its data alone.
-        unsafe { rocksdb_column_family_destroy(self.rocks.get(), handles[0]) };
-        self.cf = handles[1];
+        unsafe { rocksdb_column_family_destroy(rocks.get(), handles[0]) };
 
-        Ok(())
+        Ok(Self {
+            rocks,
+            cf: handles[1],
+        })
     }
 
     fn write(&self, mut writes: Vec<rocksdb_write_t>) -> Result {
@@ -100,10 +106,10 @@ impl Db {
             )
         };
 
-        let failed = status < 0 || !req.error.is_null();
+        let result = request(status, req.error);
         unsafe { rocksdb_write_cleanup(&mut req) };
 
-        if failed { Err(Error) } else { Ok(()) }
+        result
     }
 
     // Reads the value of each key, or None if it is missing.
@@ -121,7 +127,7 @@ impl Db {
                 ..Default::default()
             };
 
-            read.__bindgen_anon_1.__bindgen_anon_1.key = slice(key.as_bytes());
+            read.__bindgen_anon_1.__bindgen_anon_1.key = rocks_slice(key.as_bytes());
             read
         }));
 
@@ -163,21 +169,8 @@ impl Db {
     }
 }
 
-impl Default for Db {
-    fn default() -> Self {
-        Self {
-            rocks: UnsafeCell::new(rocksdb_t::default()),
-            cf: ptr::null_mut(),
-        }
-    }
-}
-
 impl Drop for Db {
     fn drop(&mut self) {
-        if self.cf.is_null() {
-            return;
-        }
-
         unsafe { rocksdb_column_family_destroy(self.rocks.get(), self.cf) };
 
         let mut req = rocksdb_close_t::default();
@@ -223,7 +216,7 @@ impl<'a> Batch<'a> {
         Ok(self.entries.try_reserve(additional)?)
     }
 
-    pub fn put<T: Encode>(&mut self, key: Key, value: &T) -> Result {
+    pub fn put<T: Record>(&mut self, key: Key, value: &T) -> Result {
         self.reserve(1)?;
 
         let start = self.bytes.len();
@@ -255,8 +248,8 @@ impl<'a> Batch<'a> {
                 ..Default::default()
             };
 
-            write.__bindgen_anon_1.__bindgen_anon_1.key = slice(key.as_bytes());
-            write.__bindgen_anon_1.__bindgen_anon_1.value = slice(value);
+            write.__bindgen_anon_1.__bindgen_anon_1.key = rocks_slice(key.as_bytes());
+            write.__bindgen_anon_1.__bindgen_anon_1.value = rocks_slice(value);
             write
         }));
 

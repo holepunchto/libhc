@@ -1,6 +1,7 @@
 use std::ffi::c_int;
+use std::rc::Rc;
 
-use crate::bindings::{hc_buf_t, hc_crypto_node_t as Node, hc_head_t, hc_tree_node_t};
+use crate::bindings::{hc_buf_t, hc_head_t, hc_tree_node_t};
 use crate::crypto::Hash;
 use crate::db::{Batch, Db};
 use crate::keys::{self, Key};
@@ -8,8 +9,7 @@ use crate::merkle_tree::Tree;
 use crate::{Error, Result, borrow, flat_tree, schema, status};
 
 pub struct Core {
-    // Owned by the store, which outlives its cores.
-    db: *const Db,
+    db: Rc<Db>,
     data_ptr: u64,
     key: Hash,
     discovery_key: Hash,
@@ -18,9 +18,9 @@ pub struct Core {
 }
 
 impl Core {
-    pub fn new(db: &Db, data_ptr: u64, key: &Hash, discovery_key: &Hash) -> Self {
+    pub fn new(db: &Rc<Db>, data_ptr: u64, key: &Hash, discovery_key: &Hash) -> Self {
         Self {
-            db,
+            db: db.clone(),
             data_ptr,
             key: *key,
             discovery_key: *discovery_key,
@@ -29,40 +29,29 @@ impl Core {
         }
     }
 
-    fn db(&self) -> &Db {
-        unsafe { &*self.db }
-    }
-
     pub fn load(&mut self) -> Result {
-        let Some(head) = self.db().get(keys::core_head(self.data_ptr))? else {
+        let Some(head) = self.db.get(keys::core_head(self.data_ptr))? else {
             return Ok(());
         };
 
-        let (fork, length) = schema::decode(&head, |head: &hc_head_t| (head.fork, head.length))?;
+        let head = schema::decode::<hc_head_t>(&head)?;
 
-        let keys: Vec<Key> = flat_tree::full_roots(length * 2)
+        let keys: Vec<Key> = flat_tree::full_roots(head.length * 2)
             .into_iter()
             .map(|index| keys::core_tree(self.data_ptr, index))
             .collect();
 
         let roots = self
-            .db()
+            .db
             .read(&keys)?
             .into_iter()
-            .map(|value| {
-                schema::decode(&value.ok_or(Error)?, |node: &hc_tree_node_t| Node {
-                    index: node.index,
-                    size: node.size,
-                    hash: node.hash,
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+            .map(|value| Ok((&*schema::decode::<hc_tree_node_t>(&value.ok_or(Error)?)?).into()))
+            .collect::<Result<_>>()?;
 
-        self.fork = fork;
+        self.fork = head.fork;
         self.tree = Tree {
-            byte_length: roots.iter().map(|root| root.size).sum(),
             roots,
-            length,
+            length: head.length,
         };
 
         Ok(())
@@ -79,20 +68,15 @@ impl Core {
         batch.reserve(3 * blocks.len() + 1)?;
 
         for block in blocks {
-            tree.append(unsafe { block.as_slice() }, &mut |node| {
-                let record = hc_tree_node_t {
-                    index: node.index,
-                    size: node.size,
-                    hash: node.hash,
-                };
+            let block = unsafe { borrow(block.buffer, block.len) };
 
-                batch.put(keys::core_tree(data_ptr, node.index), &record)
-            })?;
-        }
+            batch.put_borrowed(keys::core_block(data_ptr, tree.length), block)?;
 
-        for (index, block) in (self.tree.length..).zip(blocks) {
-            batch.put_borrowed(keys::core_block(data_ptr, index), unsafe {
-                block.as_slice()
+            tree.append(block, &mut |node| {
+                batch.put(
+                    keys::core_tree(data_ptr, node.index),
+                    &hc_tree_node_t::from(node),
+                )
             })?;
         }
 
@@ -104,7 +88,7 @@ impl Core {
         };
 
         batch.put(keys::core_head(data_ptr), &head)?;
-        batch.flush(self.db())?;
+        batch.flush(&self.db)?;
 
         self.tree = tree;
         Ok(())
@@ -148,7 +132,7 @@ pub extern "C" fn hc_core_length(core: &Core) -> u64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn hc_core_byte_length(core: &Core) -> u64 {
-    core.tree.byte_length
+    core.tree.byte_length()
 }
 
 #[unsafe(no_mangle)]

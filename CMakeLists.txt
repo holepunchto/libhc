@@ -13,7 +13,9 @@ fetch_package("github:holepunchto/librocksdb")
 
 find_port(libsodium)
 
-add_crate(HEADERS hc)
+add_crate(HEADERS hc sodium)
+
+add_dependencies(hc_rust_build sodium)
 
 target_link_libraries(
   hc_rust

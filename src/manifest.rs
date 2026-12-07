@@ -1,5 +1,4 @@
 use std::ffi::{c_int, c_void};
-use std::mem;
 
 use crate::bindings::*;
 use crate::hashes::hashes;
@@ -14,7 +13,7 @@ pub unsafe extern "C" fn hc_manifest_init_single_signer(
     keypair: &hc_crypto_keypair_t,
 ) -> c_int {
     // Allocated with malloc, as hc_manifest_destroy releases it with free.
-    let signers: *mut hc_signer_t = unsafe { malloc(mem::size_of::<hc_signer_t>()) }.cast();
+    let signers: *mut hc_signer_t = unsafe { malloc(size_of::<hc_signer_t>()) }.cast();
 
     if signers.is_null() {
         return -1;

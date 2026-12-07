@@ -1,34 +1,33 @@
 use std::ffi::{CStr, c_char, c_int};
+use std::rc::Rc;
 
 use crate::bindings::{hc_store_core_t, hc_store_head_t, uv_loop_t};
 use crate::crypto::Hash;
 use crate::db::{Batch, Db};
 use crate::hypercore::Core;
-use crate::{Error, Result, keys, schema};
+use crate::{Error, Result, keys, output, schema};
 
 pub struct Store {
-    db: Db,
+    db: Rc<Db>,
     head: hc_store_head_t,
 }
 
 impl Store {
-    fn open(path: &CStr, event_loop: *mut uv_loop_t) -> Result<Box<Self>> {
-        // Boxed first, as the database must not move once opened.
-        let mut store = Box::new(Self {
-            db: Db::default(),
-            head: hc_store_head_t::default(),
-        });
+    fn open(path: &CStr, event_loop: *mut uv_loop_t) -> Result<Self> {
+        let db = Db::open(path, event_loop)?;
 
-        store.db.open(path, event_loop)?;
+        let head = match db.get(keys::store_head())? {
+            Some(value) => *schema::decode::<hc_store_head_t>(&value)?,
+            None => hc_store_head_t::default(),
+        };
 
-        if let Some(value) = store.db.get(keys::store_head())? {
-            store.head = schema::decode(&value, |head: &hc_store_head_t| *head)?;
-        }
-
-        Ok(store)
+        Ok(Self {
+            db: Rc::new(db),
+            head,
+        })
     }
 
-    fn create(&mut self, key: &Hash, discovery_key: &Hash) -> Result<Box<Core>> {
+    fn create(&mut self, key: &Hash, discovery_key: &Hash) -> Result<Core> {
         let mut head = self.head;
 
         let record = hc_store_core_t {
@@ -46,33 +45,22 @@ impl Store {
 
         self.head = head;
 
-        Ok(Box::new(Core::new(
-            &self.db,
-            record.data_ptr,
-            key,
-            discovery_key,
-        )))
+        Ok(Core::new(&self.db, record.data_ptr, key, discovery_key))
     }
 
-    fn get(&self, key: &Hash, discovery_key: &Hash) -> Result<Box<Core>> {
+    fn get(&self, key: &Hash, discovery_key: &Hash) -> Result<Core> {
         let value = self.db.get(keys::store_core(discovery_key))?.ok_or(Error)?;
-        let data_ptr = schema::decode(&value, |record: &hc_store_core_t| record.data_ptr)?;
+        let record = *schema::decode::<hc_store_core_t>(&value)?;
 
-        let mut core = Box::new(Core::new(&self.db, data_ptr, key, discovery_key));
+        let mut core = Core::new(&self.db, record.data_ptr, key, discovery_key);
         core.load()?;
 
         Ok(core)
     }
 }
 
-unsafe fn give<T>(out: *mut *mut T, result: Result<Box<T>>) -> c_int {
-    match result {
-        Ok(value) => {
-            unsafe { out.write(Box::into_raw(value)) };
-            0
-        }
-        Err(Error) => -1,
-    }
+fn boxed<T>(result: Result<T>) -> Result<*mut T> {
+    result.map(|value| Box::into_raw(Box::new(value)))
 }
 
 #[unsafe(no_mangle)]
@@ -85,7 +73,7 @@ pub unsafe extern "C" fn hc_store_init(
         return -1;
     }
 
-    unsafe { give(result, Store::open(CStr::from_ptr(path), event_loop)) }
+    unsafe { output(result, boxed(Store::open(CStr::from_ptr(path), event_loop))) }
 }
 
 #[unsafe(no_mangle)]
@@ -100,7 +88,7 @@ pub unsafe extern "C" fn hc_store_create(
     key: &Hash,
     discovery_key: &Hash,
 ) -> c_int {
-    unsafe { give(result, store.create(key, discovery_key)) }
+    unsafe { output(result, boxed(store.create(key, discovery_key))) }
 }
 
 #[unsafe(no_mangle)]
@@ -110,5 +98,5 @@ pub unsafe extern "C" fn hc_store_get(
     key: &Hash,
     discovery_key: &Hash,
 ) -> c_int {
-    unsafe { give(result, store.get(key, discovery_key)) }
+    unsafe { output(result, boxed(store.get(key, discovery_key))) }
 }

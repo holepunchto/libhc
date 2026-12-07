@@ -1,19 +1,14 @@
-use std::slice;
-
-use crate::bindings::{hc_crypto_keypair_t as Keypair, hc_crypto_node_t as Node};
-use crate::borrow;
-use crate::sodium::{self, Hasher};
+use crate::bindings::{hc_crypto_keypair_t as Keypair, hc_crypto_node_t as Node, hc_hash_t};
+use crate::sodium::{self, Hasher, generichash};
+use crate::{borrow, borrow_mut};
 
 const LEAF_TYPE: u8 = 0x00;
 const PARENT_TYPE: u8 = 0x01;
 const ROOT_TYPE: u8 = 0x02;
 
-pub(crate) const NAMESPACE: &[u8] = b"hypercore";
+pub const NAMESPACE: &[u8] = b"hypercore";
 
-pub type Hash = [u8; 32];
-
-// Outputs are raw pointers written once the result is ready, as C callers may
-// pass an output that overlaps an input.
+pub type Hash = hc_hash_t;
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_keypair(out: *mut Keypair, seed: Option<&[u8; 32]>) {
@@ -88,15 +83,17 @@ pub unsafe extern "C" fn hc_crypto_parent(out: *mut Hash, a: &Node, b: &Node) {
 }
 
 pub fn tree(roots: &[Node]) -> Hash {
-    roots
-        .iter()
-        .fold(Hasher::new().update(&[ROOT_TYPE]), |hasher, root| {
-            hasher
-                .update(&root.hash)
-                .update(&root.index.to_le_bytes())
-                .update(&root.size.to_le_bytes())
-        })
-        .finalize()
+    let mut hasher = Hasher::new();
+    hasher.update(&[ROOT_TYPE]);
+
+    for root in roots {
+        hasher
+            .update(&root.hash)
+            .update(&root.index.to_le_bytes())
+            .update(&root.size.to_le_bytes());
+    }
+
+    hasher.finalize()
 }
 
 #[unsafe(no_mangle)]
@@ -108,25 +105,19 @@ pub unsafe extern "C" fn hc_crypto_tree(out: *mut Hash, roots: *const Node, coun
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_hash(out: *mut Hash, data: *const u8, len: usize) {
-    let mut result = [0; 32];
-    sodium::generichash(&mut result, unsafe { borrow(data, len) }, None);
+    let result = generichash(unsafe { borrow(data, len) }, None);
 
     unsafe { out.write(result) };
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_discovery_key(out: *mut Hash, key: &[u8; 32]) {
-    let mut result = [0; 32];
-    sodium::generichash(&mut result, NAMESPACE, Some(key));
+    let result = generichash(NAMESPACE, Some(key));
 
     unsafe { out.write(result) };
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_random_bytes(buf: *mut u8, len: usize) {
-    if len == 0 {
-        return;
-    }
-
-    sodium::random_bytes(unsafe { slice::from_raw_parts_mut(buf, len) });
+    sodium::random_bytes(unsafe { borrow_mut(buf, len) });
 }
