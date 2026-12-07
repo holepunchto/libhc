@@ -21,7 +21,7 @@ pub unsafe extern "C" fn hc_manifest_init_single_signer(
 
     unsafe {
         signers.write(hc_signer_t {
-            signature: HC_SIGNATURE_FUNC_ED25519.into(),
+            signature: HC_SIGNATURE_FUNC_ED25519 as u64,
             namespace: hashes().default_namespace,
             public_key: keypair.public_key,
         })
@@ -30,7 +30,7 @@ pub unsafe extern "C" fn hc_manifest_init_single_signer(
     unsafe {
         manifest.write(hc_manifest_t {
             version: 1,
-            hash: HC_HASH_FUNC_BLAKE2B.into(),
+            hash: HC_HASH_FUNC_BLAKE2B as u64,
             quorum: 1,
             signers,
             signers_len: 1,
