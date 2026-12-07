@@ -4,8 +4,6 @@ project(sodium C)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-
 set(include "${PROJECT_SOURCE_DIR}/src/libsodium/include")
 
 configure_file(
