@@ -9,90 +9,94 @@
 
 #include "tmp.h"
 
+static uint8_t block_data[64];
+
+static const hc_buf_t block = {.len = sizeof(block_data), .buffer = block_data};
+
+static void
+fill(hc_hash_t hash, uint8_t value) {
+  memset(hash, value, sizeof(hc_hash_t));
+}
+
 int
 main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-store") == 0);
 
-  hc_store_t store;
+  memset(block_data, 0xcd, sizeof(block_data));
+
+  hc_hash_t key_a, discovery_key_a, key_b, discovery_key_b, key_c, discovery_key_c, unknown;
+  fill(key_a, 0xaa);
+  fill(discovery_key_a, 0xab);
+  fill(key_b, 0xba);
+  fill(discovery_key_b, 0xbb);
+  fill(key_c, 0xca);
+  fill(discovery_key_c, 0xcb);
+  fill(unknown, 0xff);
+
+  hc_store_t *store;
   assert(hc_store_init(&store, dir, uv_default_loop()) == 0);
 
-  assert(store.head.cores == 0);
-  assert(store.head.datas == 0);
+  hc_core_t *a;
+  assert(hc_store_create(store, &a, key_a, discovery_key_a) == 0);
+  assert(memcmp(hc_core_key(a), key_a, sizeof(hc_hash_t)) == 0);
+  assert(memcmp(hc_core_discovery_key(a), discovery_key_a, sizeof(hc_hash_t)) == 0);
+  assert(hc_core_length(a) == 0);
+  assert(hc_core_append(a, &block, 1) == 0);
 
-  hc_hash_t key = {0};
-  hc_hash_t discovery_key = {0};
-  memset(key, 0xaa, sizeof(key));
-  memset(discovery_key, 0xbb, sizeof(discovery_key));
+  hc_hash_t tree_hash_a;
+  hc_core_tree_hash(a, tree_hash_a);
+  hc_core_destroy(a);
 
-  // Create a core and verify counters advance.
-  hc_core_t core;
-  assert(hc_store_create(&store, &core, key, discovery_key) == 0);
-  assert(store.head.cores == 1);
-  assert(store.head.datas == 1);
-  assert(core.db.core_ptr == 0);
-  assert(core.db.data_ptr == 0);
-  assert(memcmp(core.key, key, sizeof(key)) == 0);
-  assert(memcmp(core.discovery_key, discovery_key, sizeof(discovery_key)) == 0);
-  hc_core_destroy(&core);
+  hc_core_t *b;
+  assert(hc_store_create(store, &b, key_b, discovery_key_b) == 0);
+  assert(hc_core_length(b) == 0);
+  assert(hc_core_append(b, &block, 1) == 0);
+  assert(hc_core_append(b, &block, 1) == 0);
+  hc_core_destroy(b);
 
-  // Create a second core and verify it gets the next pointers.
-  hc_hash_t key2 = {0};
-  hc_hash_t discovery_key2 = {0};
-  memset(key2, 0xcc, sizeof(key2));
-  memset(discovery_key2, 0xdd, sizeof(discovery_key2));
+  // A core that was created can be got back with its state.
+  assert(hc_store_get(store, &a, key_a, discovery_key_a) == 0);
+  assert(memcmp(hc_core_key(a), key_a, sizeof(hc_hash_t)) == 0);
+  assert(hc_core_length(a) == 1);
+  assert(hc_core_byte_length(a) == sizeof(block_data));
 
-  hc_core_t core2;
-  assert(hc_store_create(&store, &core2, key2, discovery_key2) == 0);
-  assert(store.head.cores == 2);
-  assert(core2.db.core_ptr == 1);
-  assert(core2.db.data_ptr == 1);
-  hc_core_destroy(&core2);
+  hc_hash_t tree_hash;
+  hc_core_tree_hash(a, tree_hash);
+  assert(memcmp(tree_hash, tree_hash_a, sizeof(tree_hash)) == 0);
 
-  // Get the first core back by discovery key.
-  hc_core_t got;
-  assert(hc_store_get(&store, &got, key, discovery_key) == 0);
-  assert(got.db.core_ptr == 0);
-  assert(got.db.data_ptr == 0);
-  assert(memcmp(got.key, key, sizeof(key)) == 0);
-  hc_core_destroy(&got);
+  assert(hc_core_append(a, &block, 1) == 0);
+  assert(hc_core_length(a) == 2);
+  hc_core_destroy(a);
 
-  // Get a non-existent core returns error.
-  hc_hash_t unknown_dkey = {0};
-  memset(unknown_dkey, 0xff, sizeof(unknown_dkey));
-  assert(hc_store_get(&store, &got, key, unknown_dkey) < 0);
+  hc_core_t *missing;
+  assert(hc_store_get(store, &missing, key_a, unknown) < 0);
 
-  // Create a core, append a block, close it, reopen and verify state, append again.
-  {
-    hc_hash_t key3 = {0};
-    hc_hash_t discovery_key3 = {0};
-    memset(key3, 0x11, sizeof(key3));
-    memset(discovery_key3, 0x22, sizeof(discovery_key3));
+  hc_store_destroy(store);
 
-    uint8_t block_data[64];
-    memset(block_data, 0xcd, sizeof(block_data));
-    hc_buf_t block = {.len = sizeof(block_data), .buffer = block_data};
+  // Cores survive reopening the store, and a core created afterwards does not
+  // overwrite them.
+  assert(hc_store_init(&store, dir, uv_default_loop()) == 0);
 
-    hc_core_t c3;
-    assert(hc_store_create(&store, &c3, key3, discovery_key3) == 0);
-    assert(hc_core_append(&c3, &block, 1) == 0);
-    assert(c3.length == 1);
-    assert(c3.byte_length == sizeof(block_data));
-    hc_core_destroy(&c3);
+  hc_core_t *c;
+  assert(hc_store_create(store, &c, key_c, discovery_key_c) == 0);
+  assert(hc_core_append(c, &block, 1) == 0);
+  hc_core_destroy(c);
 
-    hc_core_t c3b;
-    assert(hc_store_get(&store, &c3b, key3, discovery_key3) == 0);
-    assert(c3b.length == 1);
-    assert(c3b.byte_length == sizeof(block_data));
-    assert(c3b.roots.length == 1);
+  assert(hc_store_get(store, &a, key_a, discovery_key_a) == 0);
+  assert(hc_core_length(a) == 2);
+  assert(hc_core_byte_length(a) == 2 * sizeof(block_data));
+  hc_core_destroy(a);
 
-    assert(hc_core_append(&c3b, &block, 1) == 0);
-    assert(c3b.length == 2);
-    assert(c3b.byte_length == 2 * sizeof(block_data));
-    hc_core_destroy(&c3b);
-  }
+  assert(hc_store_get(store, &b, key_b, discovery_key_b) == 0);
+  assert(hc_core_length(b) == 2);
+  hc_core_destroy(b);
 
-  hc_store_destroy(&store);
+  assert(hc_store_get(store, &c, key_c, discovery_key_c) == 0);
+  assert(hc_core_length(c) == 1);
+  hc_core_destroy(c);
+
+  hc_store_destroy(store);
   hc_test_rmdir(dir);
   return 0;
 }

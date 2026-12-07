@@ -26,17 +26,13 @@ add_library_targets(
   hc
   HEADERS
     include/hc.h
-    include/hc/array.h
     include/hc/buffer.h
     include/hc/core.h
     include/hc/crypto.h
-    include/hc/db.h
     include/hc/export.h
     include/hc/hashes.h
-    include/hc/head.h
     include/hc/keys.h
     include/hc/manifest.h
-    include/hc/merkle_tree.h
     include/hc/store.h
     schema/hc_schema.h
   BASE_DIRS
@@ -46,10 +42,15 @@ add_library_targets(
     c_std_99
   SOURCES
     schema/hc_schema.c
+    src/array.c
+    src/array.h
     src/core.c
+    src/core.h
+    src/db.c
+    src/db.h
     src/hashes.c
     src/init.c
-    src/merkle_tree.c
+    src/merkle_tree.h
     src/store.c
   LINK
     compact::<TYPE>

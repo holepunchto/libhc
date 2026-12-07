@@ -1,9 +1,9 @@
 add_test_executables(
   core.c
   crypto.c
-  db.c
   keys.c
   manifest.c
+  merkle_tree.c
   store.c
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   LINK

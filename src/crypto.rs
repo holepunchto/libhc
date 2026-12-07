@@ -1,5 +1,6 @@
 use std::slice;
 
+use crate::borrow;
 use crate::sodium::{self, Hasher};
 
 const LEAF_TYPE: u8 = 0x00;
@@ -8,7 +9,7 @@ const ROOT_TYPE: u8 = 0x02;
 
 pub(crate) const NAMESPACE: &[u8] = b"hypercore";
 
-type Hash = [u8; 32];
+pub type Hash = [u8; 32];
 
 #[repr(C)]
 pub struct Keypair {
@@ -17,22 +18,15 @@ pub struct Keypair {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct Node {
-    index: u64,
-    size: u64,
-    hash: Hash,
+    pub index: u64,
+    pub size: u64,
+    pub hash: Hash,
 }
 
 // Outputs are raw pointers written once the result is ready, as C callers may
 // pass an output that overlaps an input.
-
-unsafe fn borrow<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
-    if len == 0 {
-        &[]
-    } else {
-        unsafe { slice::from_raw_parts(ptr, len) }
-    }
-}
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_keypair(out: *mut Keypair, seed: Option<&[u8; 32]>) {
@@ -73,29 +67,35 @@ pub unsafe extern "C" fn hc_crypto_verify(
     sodium::verify(sig, unsafe { borrow(msg, msg_len) }, pk)
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn hc_crypto_data(out: *mut Hash, data: *const u8, len: usize) {
-    let data = unsafe { borrow(data, len) };
-
-    let result = Hasher::new()
+pub fn data(data: &[u8]) -> Hash {
+    Hasher::new()
         .update(&[LEAF_TYPE])
         .update(&(data.len() as u64).to_le_bytes())
         .update(data)
-        .finalize();
+        .finalize()
+}
+
+pub fn parent(a: &Node, b: &Node) -> Hash {
+    let (lo, hi) = if a.index > b.index { (b, a) } else { (a, b) };
+
+    Hasher::new()
+        .update(&[PARENT_TYPE])
+        .update(&(lo.size + hi.size).to_le_bytes())
+        .update(&lo.hash)
+        .update(&hi.hash)
+        .finalize()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hc_crypto_data(out: *mut Hash, bytes: *const u8, len: usize) {
+    let result = data(unsafe { borrow(bytes, len) });
 
     unsafe { out.write(result) };
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hc_crypto_parent(out: *mut Hash, a: &Node, b: &Node) {
-    let (lo, hi) = if a.index > b.index { (b, a) } else { (a, b) };
-
-    let result = Hasher::new()
-        .update(&[PARENT_TYPE])
-        .update(&(lo.size + hi.size).to_le_bytes())
-        .update(&lo.hash)
-        .update(&hi.hash)
-        .finalize();
+    let result = parent(a, b);
 
     unsafe { out.write(result) };
 }
