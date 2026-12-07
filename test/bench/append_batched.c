@@ -4,22 +4,22 @@
 
 #include <uv.h>
 
-#include "hc/core.h"
-#include "hc/db.h"
-#include "../test/tmp.h"
+#include "../tmp.h"
+#include <hc/core.h>
+#include <hc/db.h>
 
-#define N           100000
-#define BATCH_SIZE  32
+#define N          100000
+#define BATCH_SIZE 32
 
 static uint64_t
-now_ns () {
+now_ns() {
   uv_timespec64_t ts;
   uv_clock_gettime(UV_CLOCK_MONOTONIC, &ts);
   return (uint64_t) ts.tv_sec * 1000000000ULL + (uint64_t) ts.tv_nsec;
 }
 
 int
-main () {
+main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-bench-append-batched") == 0);
 

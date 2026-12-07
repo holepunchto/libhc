@@ -14,6 +14,12 @@ jobs:
     name: Security
     steps:
       - uses: holepunchto/actions/security-base@v1
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint
+    steps:
+      - uses: holepunchto/actions/node-base@v1
+      - run: npm run lint
   test:
     strategy:
       matrix:
@@ -21,10 +27,18 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             arch: x64
-          - os: macos-15
+          - os: ubuntu-latest
+            platform: android
+            arch: x64
+            target: x86_64-linux-android
+          - os: macos-latest
             platform: darwin
             arch: arm64
             flags: --sanitize address
+          - os: macos-latest
+            platform: ios
+            arch: arm64
+            target: aarch64-apple-ios
           - os: windows-latest
             platform: win32
             arch: x64
@@ -32,9 +46,13 @@ jobs:
     name: Test / ${{ matrix.platform }}-${{ matrix.arch }}
     steps:
       - uses: holepunchto/actions/bare-base@v1
+      - uses: holepunchto/actions/setup-rust@v1
+        with:
+          targets: ${{ matrix.target }}
       - uses: holepunchto/actions/compile-prebuilds@v1
         with:
           platform: ${{ matrix.platform }}
           arch: ${{ matrix.arch }}
           flags: --debug ${{ matrix.flags }}
       - run: bare-make test --verbose
+        if: ${{ matrix.platform != 'android' && matrix.platform != 'ios' }}

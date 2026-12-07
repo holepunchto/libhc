@@ -1,0 +1,15 @@
+[package]
+name = "hc"
+edition = "2024"
+publish = false
+
+[lib]
+name = "hc_rust"
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"

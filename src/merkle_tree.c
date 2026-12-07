@@ -9,7 +9,7 @@
 #include "hc/merkle_tree.h"
 
 int
-hc_merkle_tree_append (hc_core_upgrade_t *upgrade, hc__db_core_write_t *write, const hc_buf_t *buffers, size_t count) {
+hc_merkle_tree_append(hc_core_upgrade_t *upgrade, hc__db_core_write_t *write, const hc_buf_t *buffers, size_t count) {
   if (count == 0) return 0;
 
   // Lazy fork from core on the first append call.

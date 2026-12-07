@@ -1,6 +1,8 @@
 #ifndef HC_MERKLE_TREE_H
 #define HC_MERKLE_TREE_H
 
+#include "export.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -30,8 +32,8 @@ struct hc__db_core_write_s;
 
 // Appends `count` leaves. Mutates `upgrade->roots`, `upgrade->length`, and
 // `upgrade->byte_length`. Writes updated tree nodes and block data to `write`.
-int
-hc_merkle_tree_append (struct hc_core_upgrade_s *upgrade, struct hc__db_core_write_s *write, const hc_buf_t *buffers, size_t count);
+HC_EXPORT int
+hc_merkle_tree_append(struct hc_core_upgrade_s *upgrade, struct hc__db_core_write_s *write, const hc_buf_t *buffers, size_t count);
 
 #ifdef __cplusplus
 }

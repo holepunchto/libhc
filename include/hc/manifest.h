@@ -1,6 +1,8 @@
 #ifndef HC_MANIFEST_H
 #define HC_MANIFEST_H
 
+#include "export.h"
+
 #include <hc_schema.h>
 
 #include "crypto.h"
@@ -22,8 +24,8 @@ typedef enum {
 // Initialise a v1 single-signer ed25519 manifest using the keypair's public
 // key and the default namespace. Heap-allocates the signers array; caller
 // must call hc_manifest_destroy.
-int
-hc_manifest_init_single_signer (hc_manifest_t *manifest, const hc_crypto_keypair_t *keypair);
+HC_EXPORT int
+hc_manifest_init_single_signer(hc_manifest_t *manifest, const hc_crypto_keypair_t *keypair);
 
 #ifdef __cplusplus
 }

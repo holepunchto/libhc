@@ -1,6 +1,5 @@
+.cache/
 build/
+target/
 node_modules/
 package-lock.json
-compile_commands.json
-.cache/
-a.out

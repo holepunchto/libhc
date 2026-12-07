@@ -1,13 +1,12 @@
 #include <assert.h>
 #include <string.h>
 
-#include <sodium.h>
-
-#include "hc/crypto.h"
+#include <hc.h>
+#include <hc/crypto.h>
 
 int
-main () {
-  assert(sodium_init() >= 0);
+main() {
+  assert(hc_init() >= 0);
 
   // keypair: random
   hc_crypto_keypair_t kp;

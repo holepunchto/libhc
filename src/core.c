@@ -8,7 +8,7 @@
 #include "hc/merkle_tree.h"
 
 int
-hc_core_init (hc_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc__db_t *db, const hc_hash_t key, const hc_hash_t discovery_key) {
+hc_core_init(hc_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc__db_t *db, const hc_hash_t key, const hc_hash_t discovery_key) {
   hc__db_core_init(&core->db, core_ptr, data_ptr, db);
   memcpy(core->key, key, sizeof(hc_hash_t));
   memcpy(core->discovery_key, discovery_key, sizeof(hc_hash_t));
@@ -21,7 +21,7 @@ hc_core_init (hc_core_t *core, uint64_t core_ptr, uint64_t data_ptr, hc__db_t *d
 }
 
 void
-hc_core_destroy (hc_core_t *core) {
+hc_core_destroy(hc_core_t *core) {
   if (core->manifest) {
     hc_manifest_destroy(core->manifest);
     free(core->manifest);
@@ -32,7 +32,7 @@ hc_core_destroy (hc_core_t *core) {
 }
 
 static int
-hc_core_append_work (hc_core_upgrade_t *upgrade, hc__db_core_write_t *write, const hc_buf_t *buffers, size_t count) {
+hc_core_append_work(hc_core_upgrade_t *upgrade, hc__db_core_write_t *write, const hc_buf_t *buffers, size_t count) {
   int err = 0;
 
   err = hc_merkle_tree_append(upgrade, write, buffers, count);
@@ -59,7 +59,7 @@ hc_core_append_work (hc_core_upgrade_t *upgrade, hc__db_core_write_t *write, con
 }
 
 int
-hc_core_append (hc_core_t *core, const hc_buf_t *buffers, size_t count) {
+hc_core_append(hc_core_t *core, const hc_buf_t *buffers, size_t count) {
   hc_core_upgrade_t upgrade;
   hc__db_core_write_t write;
 
@@ -76,14 +76,14 @@ hc_core_append (hc_core_t *core, const hc_buf_t *buffers, size_t count) {
 }
 
 int
-hc_core_checkout (hc_core_t *core, uint64_t length) {
+hc_core_checkout(hc_core_t *core, uint64_t length) {
   // TODO: load roots for `length` from storage and recompute byte_length.
   core->length = length;
   return 0;
 }
 
 int
-hc_core_load (hc_core_t *core) {
+hc_core_load(hc_core_t *core) {
   hc_small_key_t head_key;
   hc_key_core_head(&head_key, core->db.data_ptr);
 
@@ -159,7 +159,7 @@ hc_core_load (hc_core_t *core) {
 }
 
 int
-hc_core_upgrade_init (hc_core_upgrade_t *upgrade, hc_core_t *core) {
+hc_core_upgrade_init(hc_core_upgrade_t *upgrade, hc_core_t *core) {
   upgrade->core = core;
   hc__array_init(&upgrade->roots);
   upgrade->length = 0;
@@ -168,12 +168,12 @@ hc_core_upgrade_init (hc_core_upgrade_t *upgrade, hc_core_t *core) {
 }
 
 void
-hc_core_upgrade_destroy (hc_core_upgrade_t *upgrade) {
+hc_core_upgrade_destroy(hc_core_upgrade_t *upgrade) {
   hc__array_destroy(&upgrade->roots);
 }
 
 void
-hc_core_commit (hc_core_upgrade_t *upgrade) {
+hc_core_commit(hc_core_upgrade_t *upgrade) {
   hc_core_t *core = upgrade->core;
   hc__array_destroy(&core->roots);
   core->roots = upgrade->roots;

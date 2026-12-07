@@ -1,6 +1,11 @@
 {
   "private": true,
   "name": "libhc",
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "prettier --check .",
+    "build:schema": "node schema/build.js"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/holepunchto/libhc.git"
@@ -11,13 +16,15 @@
     "url": "https://github.com/holepunchto/libhc/issues"
   },
   "homepage": "https://github.com/holepunchto/libhc#readme",
-  "scripts": {
-    "build:schema": "node schema/build.js"
-  },
   "devDependencies": {
-    "cmake-bare": "^1.6.1",
-    "cmake-fetch": "^1.4.3",
+    "cmake-cargo": "^0.1.3",
+    "cmake-fetch": "^1.6.0",
+    "cmake-ports": "^1.13.0",
+    "cmake-prelude": "^0.1.17",
+    "cmake-test": "^0.1.7",
     "hyperschema": "^1.20.1",
-    "hyperschema-c": "^0.4.0"
+    "hyperschema-c": "^0.5.0",
+    "prettier": "^3.8.3",
+    "prettier-config-holepunch": "^2.0.0"
   }
 }

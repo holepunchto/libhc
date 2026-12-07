@@ -5,7 +5,7 @@
 #include "hc/store.h"
 
 int
-hc_store_init (hc_store_t *store, const char *path, uv_loop_t *loop) {
+hc_store_init(hc_store_t *store, const char *path, uv_loop_t *loop) {
   int err = hc__db_init(&store->db, path, loop);
   if (err < 0) return err;
   memset(&store->head, 0, sizeof(store->head));
@@ -24,12 +24,12 @@ hc_store_init (hc_store_t *store, const char *path, uv_loop_t *loop) {
 }
 
 void
-hc_store_destroy (hc_store_t *store) {
+hc_store_destroy(hc_store_t *store) {
   hc__db_destroy(&store->db);
 }
 
 int
-hc_store_create (hc_store_t *store, struct hc_core_s *core, const hc_hash_t key, const hc_hash_t discovery_key) {
+hc_store_create(hc_store_t *store, struct hc_core_s *core, const hc_hash_t key, const hc_hash_t discovery_key) {
   uint64_t core_ptr = store->head.cores;
   uint64_t data_ptr = store->head.datas;
   store->head.cores++;
@@ -57,7 +57,7 @@ fail:
 }
 
 int
-hc_store_get (hc_store_t *store, struct hc_core_s *core, const hc_hash_t key, const hc_hash_t discovery_key) {
+hc_store_get(hc_store_t *store, struct hc_core_s *core, const hc_hash_t key, const hc_hash_t discovery_key) {
   hc_store_core_lookup_t entry = {0};
 
   hc__db_store_read_t read;
