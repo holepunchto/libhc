@@ -48,12 +48,13 @@ hc_crypto_verify(const uint8_t sig[HC_CRYPTO_SIGN_SIZE], const uint8_t *msg, siz
 HC_EXPORT void
 hc_crypto_data(hc_hash_t out, const uint8_t *data, size_t len);
 
-// BLAKE2b(0x01 | lo.index | lo.hash | lo.size | hi.index | hi.hash | hi.size),
-// sorted so the node with the lower index comes first.
+// BLAKE2b(0x01 | uint64le(a.size + b.size) | lo.hash | hi.hash), where lo is
+// the node with the lower index.
 HC_EXPORT void
 hc_crypto_parent(hc_hash_t out, const hc_crypto_node_t *a, const hc_crypto_node_t *b);
 
-// BLAKE2b(0x02 | root[0].index | root[0].hash | root[0].size | ...) over all peak nodes.
+// BLAKE2b(0x02 | root[0].hash | root[0].index | root[0].size | ...) over all peak nodes,
+// with index and size as uint64le.
 HC_EXPORT void
 hc_crypto_tree(hc_hash_t out, const hc_crypto_node_t *roots, size_t count);
 

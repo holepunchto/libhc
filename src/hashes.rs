@@ -1,6 +1,7 @@
 use std::ffi::c_int;
 use std::sync::OnceLock;
 
+use crate::crypto::NAMESPACE;
 use crate::sodium::generichash;
 
 type Hash = [u8; 32];
@@ -20,7 +21,7 @@ static HASHES: OnceLock<Hashes> = OnceLock::new();
 fn hashes() -> &'static Hashes {
     HASHES.get_or_init(|| {
         let mut ns = [0; 33];
-        generichash(&mut ns[..32], b"hypercore", None);
+        generichash(&mut ns[..32], NAMESPACE, None);
 
         let mut namespace_hash = |index| {
             ns[32] = index;
