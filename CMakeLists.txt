@@ -10,7 +10,6 @@ project(hc LANGUAGES C CXX VERSION 0.0.0)
 
 fetch_package("github:holepunchto/libcompact")
 fetch_package("github:holepunchto/libflattree")
-fetch_package("github:holepunchto/liblexkey")
 fetch_package("github:holepunchto/librocksdb")
 
 find_port(libsodium)
@@ -48,11 +47,8 @@ add_library_targets(
   SOURCES
     schema/hc_schema.c
     src/core.c
-    src/encodings/keys.c
-    src/encodings/keys.h
     src/hashes.c
     src/init.c
-    src/keys.c
     src/merkle_tree.c
     src/store.c
   LINK
@@ -60,7 +56,6 @@ add_library_targets(
     rocksdb::<TYPE>
     PRIVATE
       flattree::headers
-      lexkey::headers
       hc_rust
       sodium
   EXPORTS_FROM
