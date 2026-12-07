@@ -5,8 +5,6 @@
 #include <hc.h>
 #include <hc/keys.h>
 
-#define MAX UINT64_MAX
-
 #define FF8 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
 
 #define assert_key(key, ...) \
@@ -52,7 +50,7 @@ main() {
   hc_key_core_dependency(&key, 0x100000000);
   assert_key(key, 0x04, 0xfe, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01);
 
-  hc_key_core_hints(&key, MAX);
+  hc_key_core_hints(&key, UINT64_MAX);
   assert_key(key, 0x04, 0xfe, FF8, 0x02);
 
   hc_key_core_block(&key, 1, 2);
@@ -61,7 +59,7 @@ main() {
   hc_key_core_tree(&key, 1, 0x1234);
   assert_key(key, 0x04, 0x01, 0x04, 0xfc, 0x12, 0x34);
 
-  hc_key_core_mark(&key, MAX, MAX);
+  hc_key_core_mark(&key, UINT64_MAX, UINT64_MAX);
   assert_key(key, 0x04, 0xfe, FF8, 0x08, 0xfe, FF8);
 
   return 0;

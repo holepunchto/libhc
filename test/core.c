@@ -1,52 +1,75 @@
 #include <assert.h>
 #include <string.h>
 
-#include <flattree.h>
 #include <uv.h>
 
 #include <hc/core.h>
-#include <hc/db.h>
+#include <hc/store.h>
 
 #include "tmp.h"
 
-#define N 2000
+#define N          2000
+#define BATCH_SIZE 7
+
+static uint8_t data[N][8];
+static hc_buf_t blocks[N];
 
 int
 main() {
   char dir[2048];
   assert(hc_test_mkdtemp(dir, sizeof(dir), "libhc-core") == 0);
 
-  hc__db_t db;
-  assert(hc__db_init(&db, dir, uv_default_loop()) == 0);
-
-  hc_core_t core;
-  assert(hc_core_init(&core, 0, 0, &db, (const uint8_t[32]){0}, (const uint8_t[32]){0}) == 0);
-
-  uint8_t block_data[64];
-  memset(block_data, 0xcd, sizeof(block_data));
-
-  hc_buf_t block = {.len = sizeof(block_data), .buffer = block_data};
+  hc_store_t *store;
+  assert(hc_store_init(&store, dir, uv_default_loop()) == 0);
 
   for (size_t i = 0; i < N; i++) {
-    assert(hc_core_append(&core, &block, 1) == 0);
+    uint64_t value = i;
+    memcpy(data[i], &value, sizeof(value));
+    blocks[i].buffer = data[i];
+    blocks[i].len = 1 + i % 8;
   }
 
-  assert(core.length == N);
-  assert(core.byte_length == N * sizeof(block_data));
-
-  uint64_t expected[64];
-  int nroots = flat_tree_full_roots(N * 2, expected);
-  assert((size_t) nroots == core.roots.length);
-
-  uint64_t roots_byte_length = 0;
-  for (int i = 0; i < nroots; i++) {
-    assert(core.roots.buffers[i].index == expected[i]);
-    roots_byte_length += core.roots.buffers[i].size;
+  uint64_t byte_length = 0;
+  for (size_t i = 0; i < N; i++) {
+    byte_length += blocks[i].len;
   }
-  assert(roots_byte_length == core.byte_length);
 
-  hc_core_destroy(&core);
-  hc__db_destroy(&db);
+  // Appending the same blocks one at a time and in batches must produce the
+  // same tree.
+  hc_core_t *single;
+  assert(hc_store_create(store, &single, (const uint8_t[32]){1}, (const uint8_t[32]){1}) == 0);
+
+  for (size_t i = 0; i < N; i++) {
+    assert(hc_core_append(single, &blocks[i], 1) == 0);
+  }
+
+  hc_core_t *batched;
+  assert(hc_store_create(store, &batched, (const uint8_t[32]){2}, (const uint8_t[32]){2}) == 0);
+
+  for (size_t i = 0; i < N; i += BATCH_SIZE) {
+    size_t n = N - i < BATCH_SIZE ? N - i : BATCH_SIZE;
+    assert(hc_core_append(batched, &blocks[i], n) == 0);
+  }
+
+  assert(hc_core_length(single) == N);
+  assert(hc_core_length(batched) == N);
+  assert(hc_core_byte_length(single) == byte_length);
+  assert(hc_core_byte_length(batched) == byte_length);
+
+  hc_hash_t a, b;
+  hc_core_tree_hash(single, a);
+  hc_core_tree_hash(batched, b);
+  assert(memcmp(a, b, sizeof(a)) == 0);
+
+  // Appending nothing leaves the core as it was.
+  assert(hc_core_append(single, NULL, 0) == 0);
+  assert(hc_core_length(single) == N);
+  hc_core_tree_hash(single, b);
+  assert(memcmp(a, b, sizeof(a)) == 0);
+
+  hc_core_destroy(single);
+  hc_core_destroy(batched);
+  hc_store_destroy(store);
   hc_test_rmdir(dir);
   return 0;
 }
