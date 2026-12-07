@@ -49,6 +49,13 @@ unsafe extern "C" {
     -> c_int;
 
     fn randombytes_buf(buf: *mut c_void, size: usize);
+
+    fn sodium_init() -> c_int;
+}
+
+// Returns 0 on success, 1 if already initialised and -1 on failure.
+pub fn init() -> c_int {
+    unsafe { sodium_init() }
 }
 
 pub fn generichash(out: &mut [u8], input: &[u8], key: Option<&[u8]>) {

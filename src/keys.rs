@@ -1,4 +1,4 @@
-use crate::buffer::Buf;
+use crate::bindings::{hc_buf_t, hc_small_key_t as SmallKey};
 
 const TL_HEAD: u64 = 0;
 const TL_CORE_BY_DKEY: u64 = 1;
@@ -14,12 +14,6 @@ const DATA_HINTS: u64 = 2;
 const DATA_BLOCK: u64 = 3;
 const DATA_TREE: u64 = 4;
 const DATA_MARK: u64 = 8;
-
-#[repr(C)]
-pub struct SmallKey {
-    buf: Buf,
-    data: [u8; 64],
-}
 
 pub struct Key {
     data: [u8; 64],
@@ -57,7 +51,7 @@ impl Key {
     unsafe fn write(self, key: *mut SmallKey) {
         unsafe {
             key.write(SmallKey {
-                buf: Buf {
+                buf: hc_buf_t {
                     len: self.len,
                     buffer: (&raw mut (*key).data).cast(),
                 },

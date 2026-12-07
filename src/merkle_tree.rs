@@ -1,32 +1,21 @@
-use std::ffi::c_int;
+use crate::bindings::hc_crypto_node_t as Node;
+use crate::crypto::{self, Hash};
+use crate::{Result, flat_tree};
 
-use crate::array::Array;
-use crate::buffer::Buf;
-use crate::crypto::{self, Node};
-use crate::db::CoreWrite;
-use crate::{Error, Result, borrow, flat_tree, status};
-
-const MAX_ROOTS: usize = 64;
-
-// Mirrors hc_merkle_tree_t.
-#[repr(C)]
+#[derive(Clone, Default)]
 pub struct Tree {
-    roots: Array<Node>,
-    length: u64,
-    byte_length: u64,
+    pub roots: Vec<Node>,
+    pub length: u64,
+    pub byte_length: u64,
 }
 
 impl Tree {
-    fn add_root(&mut self, write: &mut CoreWrite, node: Node) -> Result {
-        if self.roots.as_slice().len() >= MAX_ROOTS {
-            return Err(Error);
-        }
-
-        self.roots.push(node)?;
-        write.tree_node(&node)
+    pub fn hash(&self) -> Hash {
+        crypto::tree(&self.roots)
     }
 
-    fn append(&mut self, write: &mut CoreWrite, data: &[u8]) -> Result {
+    // Appends a leaf, passing each new node to `write`.
+    pub fn append(&mut self, data: &[u8], write: &mut impl FnMut(&Node) -> Result) -> Result {
         let mut index = self.length * 2;
 
         let leaf = Node {
@@ -37,9 +26,9 @@ impl Tree {
 
         self.length += 1;
         self.byte_length += leaf.size;
-        self.add_root(write, leaf)?;
+        self.add_root(leaf, write)?;
 
-        while let [.., b, a] = *self.roots.as_slice() {
+        while let [.., b, a] = *self.roots {
             if flat_tree::sibling(index) != b.index {
                 break;
             }
@@ -52,28 +41,16 @@ impl Tree {
                 hash: crypto::parent(&a, &b),
             };
 
-            self.roots.truncate(self.roots.as_slice().len() - 2);
-            self.add_root(write, parent)?;
+            self.roots.truncate(self.roots.len() - 2);
+            self.add_root(parent, write)?;
         }
 
         Ok(())
     }
-}
 
-fn append(tree: &mut Tree, write: &mut CoreWrite, buffers: &[Buf]) -> Result {
-    for buffer in buffers {
-        tree.append(write, unsafe { buffer.as_slice() })?;
+    fn add_root(&mut self, node: Node, write: &mut impl FnMut(&Node) -> Result) -> Result {
+        self.roots.try_reserve(1)?;
+        self.roots.push(node);
+        write(&node)
     }
-
-    Ok(())
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn hc_merkle_tree_append(
-    tree: &mut Tree,
-    write: &mut CoreWrite,
-    buffers: *const Buf,
-    count: usize,
-) -> c_int {
-    status(append(tree, write, unsafe { borrow(buffers, count) }))
 }

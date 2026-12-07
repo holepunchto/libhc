@@ -9,12 +9,11 @@ find_package(cmake-test REQUIRED PATHS node_modules/cmake-test)
 project(hc LANGUAGES C CXX VERSION 0.0.0)
 
 fetch_package("github:holepunchto/libcompact")
-fetch_package("github:holepunchto/libflattree")
 fetch_package("github:holepunchto/librocksdb")
 
 find_port(libsodium)
 
-add_crate()
+add_crate(HEADERS hc)
 
 target_link_libraries(
   hc_rust
@@ -42,23 +41,11 @@ add_library_targets(
     c_std_99
   SOURCES
     schema/hc_schema.c
-    src/array.c
-    src/array.h
-    src/core.c
-    src/core.h
-    src/db.c
-    src/db.h
-    src/hashes.c
-    src/init.c
-    src/merkle_tree.h
-    src/store.c
   LINK
     compact::<TYPE>
     rocksdb::<TYPE>
     PRIVATE
-      flattree::headers
       hc_rust
-      sodium
   EXPORTS_FROM
     src/exports.json
   EXPORT OFF

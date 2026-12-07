@@ -1,5 +1,6 @@
 use std::slice;
 
+use crate::bindings::{hc_crypto_keypair_t as Keypair, hc_crypto_node_t as Node};
 use crate::borrow;
 use crate::sodium::{self, Hasher};
 
@@ -10,20 +11,6 @@ const ROOT_TYPE: u8 = 0x02;
 pub(crate) const NAMESPACE: &[u8] = b"hypercore";
 
 pub type Hash = [u8; 32];
-
-#[repr(C)]
-pub struct Keypair {
-    public_key: [u8; 32],
-    secret_key: [u8; 64],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Node {
-    pub index: u64,
-    pub size: u64,
-    pub hash: Hash,
-}
 
 // Outputs are raw pointers written once the result is ready, as C callers may
 // pass an output that overlaps an input.
@@ -100,11 +87,8 @@ pub unsafe extern "C" fn hc_crypto_parent(out: *mut Hash, a: &Node, b: &Node) {
     unsafe { out.write(result) };
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn hc_crypto_tree(out: *mut Hash, roots: *const Node, count: usize) {
-    let roots = unsafe { borrow(roots, count) };
-
-    let result = roots
+pub fn tree(roots: &[Node]) -> Hash {
+    roots
         .iter()
         .fold(Hasher::new().update(&[ROOT_TYPE]), |hasher, root| {
             hasher
@@ -112,7 +96,12 @@ pub unsafe extern "C" fn hc_crypto_tree(out: *mut Hash, roots: *const Node, coun
                 .update(&root.index.to_le_bytes())
                 .update(&root.size.to_le_bytes())
         })
-        .finalize();
+        .finalize()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hc_crypto_tree(out: *mut Hash, roots: *const Node, count: usize) {
+    let result = tree(unsafe { borrow(roots, count) });
 
     unsafe { out.write(result) };
 }

@@ -8,7 +8,6 @@ add_test_executables(
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   LINK
     hc::<TYPE>
-    flattree::headers
 )
 
 set(BENCH OFF CACHE BOOL "Build the benchmarks")

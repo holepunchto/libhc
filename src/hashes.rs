@@ -1,24 +1,14 @@
 use std::ffi::c_int;
 use std::sync::OnceLock;
 
-use crate::crypto::NAMESPACE;
-use crate::sodium::generichash;
-
-type Hash = [u8; 32];
-
-#[repr(C)]
-pub struct Hashes {
-    tree: Hash,
-    replicate_initiator: Hash,
-    replicate_responder: Hash,
-    manifest: Hash,
-    default_namespace: Hash,
-    default_encryption: Hash,
-}
+use crate::bindings::{hc_hashes_t as Hashes, hc_manifest_t};
+use crate::crypto::{Hash, NAMESPACE};
+use crate::sodium::{Hasher, generichash};
+use crate::{schema, status};
 
 static HASHES: OnceLock<Hashes> = OnceLock::new();
 
-fn hashes() -> &'static Hashes {
+pub fn hashes() -> &'static Hashes {
     HASHES.get_or_init(|| {
         let mut ns = [0; 33];
         generichash(&mut ns[..32], NAMESPACE, None);
@@ -80,4 +70,18 @@ pub extern "C" fn hc_hashes_tree_signable(
     out[64..96].copy_from_slice(tree_hash);
     out[96..104].copy_from_slice(&length.to_le_bytes());
     out[104..].copy_from_slice(&fork.to_le_bytes());
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hc_hashes_manifest(out: *mut Hash, manifest: &hc_manifest_t) -> c_int {
+    let mut bytes = Vec::new();
+
+    status(schema::encode(manifest, &mut bytes).map(|()| {
+        let result = Hasher::new()
+            .update(&hashes().manifest)
+            .update(&bytes)
+            .finalize();
+
+        unsafe { out.write(result) };
+    }))
 }

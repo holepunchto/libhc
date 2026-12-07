@@ -2,16 +2,20 @@ use std::collections::TryReserveError;
 use std::ffi::c_int;
 use std::slice;
 
-mod array;
+mod bindings;
 mod buffer;
 mod crypto;
 mod db;
 mod flat_tree;
 mod hashes;
+mod hypercore;
+mod init;
 mod keys;
+mod manifest;
 mod merkle_tree;
 mod schema;
 mod sodium;
+mod store;
 
 pub struct Error;
 
