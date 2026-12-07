@@ -57,3 +57,18 @@ jobs:
           flags: --debug ${{ matrix.flags }}
       - run: bare-make test --verbose
         if: ${{ matrix.platform != 'android' && matrix.platform != 'ios' }}
+      # Prints the stacks of every thread of the store test if it hangs.
+      - if: ${{ failure() && matrix.platform == 'win32' }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $cdb)) { throw "cdb not found at $cdb" }
+          $env:PATH = "$(npm root -g)\bare-make\node_modules\llvm-runtime-resources-win32\lib\windows;$env:PATH"
+          $test = Start-Process "$PWD\build\test\store.exe" -WorkingDirectory $PWD -NoNewWindow -PassThru
+          if ($test.WaitForExit(15000)) {
+            "store exited with code $($test.ExitCode)"
+            exit
+          }
+          & $cdb -y "$PWD\build" -p $test.Id -c "~*kn; qd"
+          $test.Kill()
